@@ -8,10 +8,15 @@
 
 동작 구조:
   .streamlit/config.toml 의 server.enableStaticServing = true 로
-  static/ 폴더가 <앱주소>/app/static/... 경로로 제공됨.
+  static/ 폴더가 Streamlit 서버 기준 app/static/... 경로로 제공됨.
   본 스크립트는 그 경로의 index.html 을 화면 높이에 맞춘 iframe으로 띄움.
 
-전체 화면으로 바로 열려면: <앱주소>/app/static/index.html
+경로 주의:
+  Streamlit Community Cloud는 앱을 /~/+/ 하위에서 구동하므로 정적 자산의 실주소는
+  https://<앱>.streamlit.app/~/+/app/static/... 이고, 로컬 실행 시에는 /app/static/... 임.
+  따라서 코드에서는 절대경로를 쓰지 않고 상대경로만 사용함.
+
+전체 화면으로 바로 열려면 화면 하단의 [새 탭에서 전체 화면으로 열기] 링크를 쓸 것.
 """
 import json
 from pathlib import Path
@@ -20,7 +25,10 @@ import streamlit as st
 
 APP_DIR = Path(__file__).parent
 STATIC = APP_DIR / "static"
-ENTRY = "/app/static/index.html"         # Streamlit 정적 서빙 경로(앱 루트 기준 절대경로)
+# Streamlit 정적 서빙 경로. 반드시 "상대경로"여야 함 —
+# Streamlit Community Cloud는 앱을 /~/+/ 하위에서 구동하므로 절대경로(/app/...)를 쓰면
+# 사이트 루트로 나가 Cloud 라우터의 기본 페이지가 응답함(로컬에서는 우연히 동작).
+ENTRY = "app/static/index.html"
 FALLBACK_HEIGHT = 1400                    # 구버전 폴백 경로에서 쓰는 고정 높이(px)
 
 st.set_page_config(
@@ -81,19 +89,23 @@ try:
 except Exception:
     pass
 
-# 대시보드 본체 — 정식 API(st.iframe)로 띄우고 높이는 화면에 맞춰 늘림.
-# st.iframe이 없는 구버전에서는 고정 높이 컴포넌트로 폴백함.
+# 대시보드 본체.
+# ENTRY를 URL 인자로 넘기지 않고 iframe 태그가 든 HTML로 넘김 — 두 가지 이유:
+#   1) st.iframe은 상대경로 문자열을 URL이 아닌 HTML 본문으로 오인함
+#   2) srcdoc 문서는 부모 문서의 주소를 기준으로 상대경로를 해석하므로,
+#      로컬(/)이든 Cloud(/~/+/)든 배포 경로를 몰라도 항상 올바르게 해석됨
+_EMBED = (
+    "<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}"
+    "iframe{width:100%;height:100%;border:0;display:block}</style>"
+    f'<iframe src="{ENTRY}" title="지역사회보장지표 대시보드"></iframe>'
+)
+
 if hasattr(st, "iframe"):
-    st.iframe(ENTRY, height="stretch")
+    st.iframe(_EMBED, height="stretch")
 else:                                     # streamlit < 1.60 폴백
     import streamlit.components.v1 as components
 
-    components.html(
-        f'<iframe src="{ENTRY}" title="지역사회보장지표 대시보드" '
-        f'style="width:100%;height:{FALLBACK_HEIGHT}px;border:0;display:block"></iframe>',
-        height=FALLBACK_HEIGHT,
-        scrolling=False,
-    )
+    components.html(_EMBED, height=FALLBACK_HEIGHT, scrolling=False)
 
 # 전체 화면 링크·수록 범위(대시보드 아래 한 줄)
 if meta:
