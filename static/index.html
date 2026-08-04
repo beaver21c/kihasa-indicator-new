@@ -214,8 +214,8 @@
         <option value="광역">광역(시·도) 내 비교</option>
         <option value="유형">시·군·구 유형별 비교</option>
       </select>
-      <label style="display:block;margin-top:6px;font-size:12.5px">
-        <input type="checkbox" id="m-only"> 나의 지역만 표시</label>
+      <h3>🗺 표시 범위</h3><select id="m-view"></select>
+      <h3>🖼 배경</h3><select id="m-base"></select>
       <h3>📐 계급 기준</h3>
       <select id="m-scope">
         <option value="all" selected>전국 기준(지역 간 비교 가능)</option>
@@ -371,6 +371,8 @@
             </select>
             <select id="b-m-pal"></select>
             <select id="b-m-label"></select>
+            <select id="b-m-view"></select>
+            <select id="b-m-base"></select>
             <span id="fs-bmap"></span>
             <button class="btn ghost" id="b-msave" style="width:auto;margin:0;padding:6px 12px">🖼 PNG</button>
           </div>

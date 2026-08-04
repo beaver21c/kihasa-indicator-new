@@ -268,12 +268,14 @@ async function bMap(){
         pal=$("#b-m-pal").value, lblMode=$("#b-m-label").value;
   let geo; try{ geo=await getGeo(); }
   catch(e){ $("#b-msub").textContent="경계 로드 오류: "+e.message; return; }
-  // 지도에 그릴 지역 집합도 [나의 지역 · 비교 기준]을 따름
-  const myRg=$("#b-sgg").value, basis=$("#b-basis").value;
+  // 표시 범위·배경은 지도 탭과 동일 체계를 사용함
+  const myRg=$("#b-sgg").value, basis=$("#b-basis").value,
+        vmode=$("#b-m-view").value, onBase=$("#b-m-base").value==="osm";
   const grpSet=new Set(groupCodes(basis, myRg));
+  const vSet=new Set(viewCodes(vmode, myRg, basis));
   const all=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
     short:r.sigungu, v:bb.values[r.code][yi], rs:bb.reasons[r.code][yi]}));
-  let rows=all.filter(r=>grpSet.has(r.code)); if(!rows.length) rows=all;
+  let rows=all.filter(r=>vSet.has(r.code)); if(!rows.length) rows=all;
   const has=rows.filter(r=>r.v!=null),
         nd=rows.filter(r=>r.v==null&&r.rs!=="dz"),
         dz=rows.filter(r=>r.rs==="dz");
@@ -281,17 +283,20 @@ async function bMap(){
     Plotly.purge("b-mplot"); $("#b-mlegend").innerHTML=""; return; }
   const brk=classBreaks(has.map(r=>r.v),method,k), cols=rampColors(brk.length,rev,pal);
   const cs=cols.flatMap((c,i)=>[[i/cols.length,c],[(i+1)/cols.length,c]]);
+  const CT=choroType(onBase);
+  const op=onBase?{marker:{line:{color:"#fff",width:.6},opacity:.78}}
+                 :{marker:{line:{color:"#fff",width:.5}}};
   const data=[];
-  const grayLayer=(rs,col,lab)=>({type:"choropleth",geojson:geo,
+  const grayLayer=(rs,col,lab)=>({type:CT,geojson:geo,
     locations:rs.map(r=>r.code),z:rs.map(()=>0),
-    colorscale:[[0,col],[1,col]],showscale:false,
-    marker:{line:{color:"#fff",width:.5}},customdata:rs.map(r=>[r.name]),
+    colorscale:[[0,col],[1,col]],showscale:false, ...op,
+    customdata:rs.map(r=>[r.name]),
     hovertemplate:`%{customdata[0]}<br>${lab}<extra></extra>`});
   if(nd.length) data.push(grayLayer(nd,"#e6eaef","데이터 없음"));
   if(dz.length) data.push(grayLayer(dz,"#c9ced6","산출 불가(분모 0)"));
-  data.push({type:"choropleth",geojson:geo,locations:has.map(r=>r.code),
+  data.push({type:CT,geojson:geo,locations:has.map(r=>r.code),
     z:has.map(r=>classIdx(r.v,brk)),zmin:-.5,zmax:cols.length-.5,
-    colorscale:cs,showscale:false,marker:{line:{color:"#fff",width:.5}},
+    colorscale:cs,showscale:false, ...op,
     customdata:has.map(r=>[r.name,fmt(r.v,bb.unit)]),
     hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
   // 라벨(지역명·값)
@@ -300,25 +305,23 @@ async function bMap(){
                     fill:cols[classIdx(r.v,brk)]})),
     ...(lblMode==="name"||lblMode==="both"
         ? [...nd,...dz].map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
-  const lt=mapLabelTrace(geo, lblRows, lblMode, S.fs.bmap);
+  const lt=mapLabelTrace(geo, lblRows, lblMode, S.fs.bmap, onBase);
   if(lt) data.push(lt);
   // 나의 지역 강조
   const mine=rows.find(r=>r.code===myRg);
-  if(mine) data.push({type:"choropleth",geojson:geo,locations:[myRg],
+  if(mine) data.push({type:CT,geojson:geo,locations:[myRg],
     z:[mine.v!=null?classIdx(mine.v,brk):0],zmin:-.5,zmax:cols.length-.5,
     colorscale:mine.v!=null?cs:[[0,"#e6eaef"],[1,"#e6eaef"]],showscale:false,
-    marker:{line:{color:REFC.target,width:2.6}},
+    marker:{line:{color:REFC.target,width:2.6}, ...(onBase?{opacity:.9}:{})},
     customdata:[[mine.name,fmt(mine.v,bb.unit)]],
     hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
-  const layout={height:600, margin:{l:0,r:0,t:6,b:34},
-    font:{family:"Noto Sans KR"},
-    geo:{fitbounds:"locations",projection:{type:"mercator"},visible:false,
-      bgcolor:"rgba(0,0,0,0)"},
-    paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
-    annotations:[{xref:"paper",yref:"paper",x:0,y:-.02,showarrow:false,xanchor:"left",
-      font:{size:9.5,color:"#8a94a3"},
-      text:`이용자 정의 지표(비공식) · 산식: ${bb.formula}`}]};
-  const gd=await Plotly.newPlot("b-mplot",data,layout,
+  const layout=mapBaseLayout(onBase, geo, rows.map(r=>r.code), 600);
+  layout.margin={l:0,r:0,t:6,b:34};
+  layout.annotations=[{xref:"paper",yref:"paper",x:0,y:-.02,showarrow:false,
+    xanchor:"left", font:{size:9.5,color:"#8a94a3"},
+    text:`이용자 정의 지표(비공식) · 산식: ${bb.formula}`}];
+  // 배경 지도 모드는 타일 로딩까지 기다리므로 범례·부제를 먼저 그림
+  const gdP=Plotly.newPlot("b-mplot",data,layout,
     {...PLOTCFG, topojsonURL:"assets/topojson/",
      toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
        filename:`맞춤지표_지도_${bb.years[yi]}`}});
@@ -333,14 +336,16 @@ async function bMap(){
     (dz.length?`<span class="it"><span class="sw" style="background:#c9ced6"></span>
       산출 불가 <span class="cd">(${dz.length})</span></span>`:"")+`</div>`;
   const mtd={jenks:"자연분류(Fisher–Jenks)",quantile:"등분위",equal:"등간격"}[method];
+  const vLab=(VIEW_OPTS.find(o=>o[0]===vmode)||[,""])[1];
   $("#b-msub").textContent=
-    `${bb.years[yi]}년 · ◆ ${regName(myRg)} · ${basisLabel(basis)} 비교 · `+
-    `${mtd} ${cols.length}계급 · 유효 ${has.length}/${rows.length}`;
+    `${bb.years[yi]}년 · ◆ ${regName(myRg)} · 표시 ${vLab}(${rows.length}) · `+
+    `${basisLabel(basis)} 비교 · ${mtd} ${cols.length}계급 · 유효 ${has.length}/${rows.length}`;
+  const gd=await gdP;
   gd.on("plotly_click",ev=>{
     const p=ev.points?.[0], v=has.find(r=>r.code===p?.location); if(!v) return;
     const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;
     $("#b-minfo").innerHTML=`<b style="color:${RED}">${v.name}</b> — ${fmt(v.v,bb.unit)}
-      · 전국 ${rank}위/${has.length} (내림차순)`; });
+      · ${basisLabel(basis)} 내 ${rank}위/${has.length} (내림차순)`; });
 }
 
 /* ---------- 생성·공유·복원 ---------- */
@@ -417,6 +422,7 @@ function initBuilder(){
   initStepper("fs-btrend","btrend",
     ()=>{ if(B.built&&$("#b-tr-val").checked) bTrend(); },"값 글자");
   fillPalette($("#b-m-pal"),"navy"); fillLabelSel($("#b-m-label"));
+  fillViewSel($("#b-m-view")); fillBaseSel($("#b-m-base"));
   initStepper("fs-bmap","bmap",
     ()=>{ if(B.built&&$("#b-m-label").value!=="none") bMap(); },"라벨 글자");
   const sd=$("#b-tr-sido"), sg=$("#b-tr-sgg");
@@ -425,7 +431,8 @@ function initBuilder(){
     else sg.innerHTML="<option value=''>—</option>"; B.built&&bTrend(); };
   sg.innerHTML="<option value=''>—</option>";
   sg.onchange=()=>B.built&&bTrend();
-  ["b-m-year","b-m-method","b-m-k","b-m-rev","b-m-pal","b-m-label"]
+  ["b-m-year","b-m-method","b-m-k","b-m-rev","b-m-pal","b-m-label",
+   "b-m-view","b-m-base"]
     .forEach(id=>$("#"+id).onchange=()=>B.built&&bMap());
   $("#b-msave").onclick=()=>{ const gd=document.getElementById("b-mplot");
     if(gd&&gd.data) Plotly.downloadImage(gd,{format:"png",scale:2,
