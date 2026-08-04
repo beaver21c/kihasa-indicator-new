@@ -26,8 +26,10 @@ const S={ cat:null, regions:[], cache:new Map(), tab:"home",
   cSel:new Set(), cArea:"ALL", cQuery:"",
   tMode:"multi", tRegions:[], tRegion:null, tBasis:"광역",
   tSel:new Set(), tArea:"ALL", tQuery:"", tY0:null, tY1:null,
-  tKind:"line", tBand:true, tNat:false,
-  mCode:null, mArea:"ALL", mQuery:"", mGeo:null };
+  tKind:"line", tBand:true, tNat:false, tVal:false,
+  fVal:false, cVal:false,
+  mCode:null, mArea:"ALL", mQuery:"", mGeo:null,
+  mPal:"navy", mLabel:"none" };
 const NAVY="#00457C", RED="#C8102E", GRAY="#8a94a3";
 const PAL=["#C8102E","#00457C","#2E7D32","#7B1FA2","#E65100"];
 const PLOTCFG={displaylogo:false, responsive:true,
@@ -37,6 +39,103 @@ const MAXC=20, MAXT=10, MAXR=5;
 
 const $=s=>document.querySelector(s);
 const el=(t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
+
+/* ---------- 지도 색상 팔레트 (지도·지표 만들기 공용) ---------- */
+/* a=최저계급 색, b=최고계급 색, m=중간색(있으면 발산형) */
+const MAPPAL={
+  navy:  {n:"네이비(기본)",      a:[232,240,248], b:[0,55,107]},
+  blue:  {n:"블루",              a:[227,242,253], b:[13,71,161]},
+  teal:  {n:"틸(청록)",          a:[224,244,243], b:[0,77,84]},
+  green: {n:"그린",              a:[232,245,233], b:[27,94,32]},
+  olive: {n:"올리브",            a:[241,246,225], b:[85,107,17]},
+  orange:{n:"오렌지",            a:[255,243,224], b:[191,74,0]},
+  red:   {n:"레드",              a:[253,235,238], b:[150,12,35]},
+  purple:{n:"퍼플",              a:[243,232,248], b:[74,20,110]},
+  gray:  {n:"그레이(흑백 인쇄)", a:[242,242,242], b:[38,38,38]},
+  rdbu:  {n:"발산: 파랑↔빨강",   a:[33,102,172], m:[247,247,247], b:[178,24,43]},
+  brbg:  {n:"발산: 갈색↔청록",   a:[140,81,10],  m:[245,245,245], b:[1,102,94]}
+};
+function rampColors(k, rev, key){
+  const p=MAPPAL[key]||MAPPAL.navy;
+  const mix=(x,y,t)=>x.map((s,j)=>Math.round(s+(y[j]-s)*t));
+  const arr=Array.from({length:k},(_,i)=>{
+    const t=k===1?(p.m?.5:1):i/(k-1);
+    const c=p.m ? (t<.5 ? mix(p.a,p.m,t*2) : mix(p.m,p.b,(t-.5)*2)) : mix(p.a,p.b,t);
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  });
+  return rev?arr.reverse():arr;
+}
+const seqColors=(k,rev)=>rampColors(k,rev,"navy");        // 하위 호환
+function fillPalette(sel, def){ sel.innerHTML="";
+  Object.entries(MAPPAL).forEach(([k,v])=>sel.add(new Option(v.n,k)));
+  sel.value=def||"navy"; }
+/* 배경색 밝기로 라벨 글자색 결정(어두운 칸은 흰 글씨) */
+const lumOf=rgb=>{ const m=String(rgb).match(/\d+/g);
+  return m ? .299*+m[0]+.587*+m[1]+.114*+m[2] : 255; };
+
+/* ---------- 지도 라벨(지역명·값) ---------- */
+const LABEL_OPTS=[["none","라벨 없음"],["name","지역명"],["value","값"],
+                  ["both","지역명+값"]];
+function fillLabelSel(sel){ sel.innerHTML="";
+  LABEL_OPTS.forEach(([v,t])=>sel.add(new Option(t,v))); sel.value="none"; }
+const _cenCache=new Map();
+function featCentroid(f){                     // 최대 링 기준 폴리곤 무게중심
+  const id=String(f.id ?? f.properties?.code);
+  if(_cenCache.has(id)) return _cenCache.get(id);
+  const g=f.geometry||{};
+  const polys = g.type==="Polygon" ? [g.coordinates]
+              : g.type==="MultiPolygon" ? g.coordinates : [];
+  let best=null, bestA=-1;
+  for(const poly of polys){
+    const ring=poly&&poly[0]; if(!ring||ring.length<3) continue;
+    let a=0,cx=0,cy=0;
+    for(let i=0,n=ring.length-1;i<n;i++){
+      const p0=ring[i], p1=ring[i+1];
+      const cr=p0[0]*p1[1]-p1[0]*p0[1];
+      a+=cr; cx+=(p0[0]+p1[0])*cr; cy+=(p0[1]+p1[1])*cr;
+    }
+    a*=.5;
+    if(Math.abs(a)<1e-12) continue;
+    if(Math.abs(a)>bestA){ bestA=Math.abs(a); best=[cx/(6*a), cy/(6*a)]; }
+  }
+  _cenCache.set(id,best); return best;
+}
+/* rows: [{code, short, vTxt, fill}] — fill은 해당 칸 색(글자색 판정용) */
+function mapLabelTrace(geo, rows, mode){
+  if(!mode||mode==="none"||!geo?.features) return null;
+  const byCode=new Map(geo.features.map(f=>[String(f.id ?? f.properties?.code), f]));
+  const lon=[],lat=[],txt=[],col=[];
+  rows.forEach(r=>{
+    const f=byCode.get(String(r.code)); if(!f) return;
+    const c=featCentroid(f); if(!c) return;
+    const parts=[];
+    if(mode!=="value") parts.push(r.short);
+    if(mode!=="name" && r.vTxt) parts.push(r.vTxt);
+    if(!parts.length) return;
+    lon.push(c[0]); lat.push(c[1]); txt.push(parts.join("<br>"));
+    col.push(lumOf(r.fill)<140 ? "#ffffff" : "#22303f");
+  });
+  if(!lon.length) return null;
+  return {type:"scattergeo", mode:"text", lon, lat, text:txt,
+    textfont:{size:8.5, color:col, family:"Noto Sans KR"},
+    hoverinfo:"skip", showlegend:false};
+}
+
+/* ---------- 그래프 값 표시 ---------- */
+function withValues(traces, on){
+  if(!on) return traces;
+  return traces.map(t=>{
+    if(t.hoverinfo==="skip"||t.fill||(t.line&&t.line.width===0)) return t;
+    if(!Array.isArray(t.y)) return t;
+    const text=t.y.map(v=>v==null?"":fmt(v,""));
+    const font={size:9,color:"#42505f",family:"Noto Sans KR"};
+    if(t.type==="bar")
+      return {...t, text, textposition:"outside", textfont:font, cliponaxis:false};
+    const md=t.mode||"lines";
+    return {...t, mode:md.includes("text")?md:md+"+text", text,
+      textposition:"top center", textfont:font, cliponaxis:false};
+  });
+}
 
 /* ---------- 데이터 로딩 ---------- */
 async function loadJSON(u,opt){ const r=await fetch(u,opt);
@@ -69,25 +168,32 @@ function fillYears(sel,years,def){ sel.innerHTML="";
   years.forEach(y=>sel.add(new Option(y+"년",y))); sel.value=def; }
 
 /* ---------- 박스플롯 카드 (지역중심·지역맞춤 공용) ---------- */
-function boxTraces(vals, selVal, selName){
+function boxTraces(vals, selVal, selName, showVal){
   const t=[{type:"box",x:vals,orientation:"h",name:"비교집단",boxpoints:false,
     marker:{color:NAVY},line:{width:1.6},fillcolor:"rgba(0,69,124,.15)",
     hoverinfo:"x",showlegend:false,y0:""}];
   const m=mean(vals);
-  if(m!=null) t.push({type:"scatter",mode:"markers",x:[m],y:[""],name:"비교평균",
+  if(m!=null) t.push({type:"scatter",mode:showVal?"markers+text":"markers",
+    x:[m],y:[""],name:"비교평균",
     marker:{symbol:"line-ns-open",size:16,color:GRAY,line:{width:2}},
+    ...(showVal?{text:[fmt(m,"")],textposition:"bottom center",
+      textfont:{size:9,color:GRAY,family:"Noto Sans KR"},cliponaxis:false}:{}),
     hovertemplate:"평균 %{x:,.2f}<extra></extra>",showlegend:false});
-  if(selVal!=null) t.push({type:"scatter",mode:"markers",x:[selVal],y:[""],name:selName,
+  if(selVal!=null) t.push({type:"scatter",mode:showVal?"markers+text":"markers",
+    x:[selVal],y:[""],name:selName,
     marker:{symbol:"diamond",size:11,color:RED,line:{color:"#7a0a1c",width:1}},
+    ...(showVal?{text:[fmt(selVal,"")],textposition:"top center",
+      textfont:{size:9.5,color:RED,family:"Noto Sans KR"},cliponaxis:false}:{}),
     hovertemplate:selName+" %{x:,.2f}<extra></extra>",showlegend:false});
   return t;
 }
-const boxLayout=()=>({margin:{l:8,r:14,t:6,b:26},height:120,
+const boxLayout=showVal=>({margin:{l:8,r:14,t:showVal?16:6,b:showVal?32:26},
+  height:showVal?142:120,
   xaxis:{zeroline:false,gridcolor:"#eef1f5",tickfont:{size:10.5},hoverformat:",.2f"},
   yaxis:{visible:false},font:{family:"Noto Sans KR"},
   paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)"});
 
-async function renderBoxCards(host, codes, year, region, basis, groupByArea){
+async function renderBoxCards(host, codes, year, region, basis, groupByArea, showVal){
   host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
   let series;
   try{ series=await Promise.all(codes.map(getSeries)); }
@@ -109,7 +215,7 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea){
       `${year}년 · ${gLab} n=${vals.length}${vals.length?"":" (해당 연도 데이터 없음)"} · <b style="color:${RED}">◆ ${rName}</b>`));
     if(sv==null) card.append(el("span","nodata","데이터 없음"));
     const pd=el("div","plot"); card.append(pd); host.append(card);
-    Plotly.newPlot(pd, boxTraces(vals,sv,rName), boxLayout(),
+    Plotly.newPlot(pd, boxTraces(vals,sv,rName,showVal), boxLayout(showVal),
       {...PLOTCFG, toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
         filename:`${sr.code}_${year}`}});
   }
@@ -117,7 +223,7 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea){
 }
 
 /* ---------- 리포트 전체 PNG 저장(카드 결합 단일 이미지) ---------- */
-async function saveReportPNG(codes, year, region, basis, fname, btn){
+async function saveReportPNG(codes, year, region, basis, fname, btn, showVal){
   if(!codes.length) return alert("선택된 지표가 없다.");
   btn.disabled=true; const t0=btn.textContent; btn.textContent="저장 중…";
   try{
@@ -133,7 +239,7 @@ async function saveReportPNG(codes, year, region, basis, fname, btn){
       const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y";
       const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
       const empty=!vals.length;
-      if(!empty) boxTraces(vals, valAt(sr,region,year), rName)
+      if(!empty) boxTraces(vals, valAt(sr,region,year), rName, showVal)
         .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
       else data.push({type:"scatter",x:[0],y:[""],mode:"markers",
         marker:{opacity:0},hoverinfo:"skip",showlegend:false,xaxis:ax,yaxis:ay});
@@ -163,14 +269,15 @@ function initFocus(){
   const go=()=>{ S.region=sg.value; S.basis=bs.value; S.year=+yr.value; S.area=ar.value;
     const codes=S.cat.items.filter(i=>i.kind==="지표")
       .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
-    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true); };
+    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true, S.fVal); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
   [sg,yr,bs,ar].forEach(x=>x.onchange=go);
+  $("#f-val").onchange=e=>{ S.fVal=e.target.checked; go(); };
   $("#f-save").onclick=e=>{
     const codes=S.cat.items.filter(i=>i.kind==="지표")
       .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
     saveReportPNG(codes,S.year,S.region,S.basis,
-      `지역중심_${regName(S.region)}_${S.year}.png`, e.target); };
+      `지역중심_${regName(S.region)}_${S.year}.png`, e.target, S.fVal); };
   go();
 }
 
@@ -197,7 +304,8 @@ function customRender(){
   if(!S.cSel.size){ host.innerHTML="";
     const e0=el("div",null,`좌측에서 지표를 선택하면 박스플롯이 표시된다 (최대 ${MAXC}개).`);
     e0.id="status"; host.append(e0); return; }
-  renderBoxCards(host,[...S.cSel],+$("#c-year").value,$("#c-sgg").value,$("#c-basis").value,false);
+  renderBoxCards(host,[...S.cSel],+$("#c-year").value,$("#c-sgg").value,$("#c-basis").value,
+    false,S.cVal);
 }
 function initCustom(){
   const sd=$("#c-sido"), sg=$("#c-sgg"), yr=$("#c-year"), ar=$("#c-area");
@@ -210,8 +318,9 @@ function initCustom(){
   ar.onchange=()=>{ S.cArea=ar.value; customList(); };
   $("#c-q").oninput=e=>{ S.cQuery=e.target.value; customList(); };
   $("#c-clear").onclick=()=>{ S.cSel.clear(); customList(); customRender(); };
+  $("#c-val").onchange=e=>{ S.cVal=e.target.checked; customRender(); };
   $("#c-save").onclick=e=>saveReportPNG([...S.cSel],+yr.value,sg.value,$("#c-basis").value,
-      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target);
+      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target, S.cVal);
   customList(); customRender();
 }
 
@@ -248,8 +357,8 @@ function trendTraces(sr, y0, y1){
   }
   return {yrs,tr};
 }
-const trendLayout=(sr,big)=>({margin:{l:52,r:big?54:16,t:8,b:30},
-  height:big?430:230, font:{family:"Noto Sans KR",size:11.5},
+const trendLayout=(sr,big)=>({margin:{l:52,r:big?54:16,t:S.tVal?20:8,b:30},
+  height:big?430:(S.tVal?250:230), font:{family:"Noto Sans KR",size:11.5},
   xaxis:{dtick:1,gridcolor:"#eef1f5"},
   yaxis:{title:{text:sr.unit||"",font:{size:11}},gridcolor:"#eef1f5",zeroline:false,
     hoverformat:",.2f"},
@@ -278,7 +387,7 @@ async function trendRender(){
     const zb=el("button","zoom","확대 ↗"); zb.onclick=()=>openModal(sr.code); card.append(zb);
     const pd=el("div","plot"); card.append(pd); host.append(card);
     const {tr}=trendTraces(sr,y0,y1);
-    Plotly.newPlot(pd,tr,trendLayout(sr,false),
+    Plotly.newPlot(pd,withValues(tr,S.tVal),trendLayout(sr,false),
       {...PLOTCFG,toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
         filename:`추이_${sr.code}_${y0}-${y1}`}});
   }
@@ -334,6 +443,7 @@ function initTrend(){
     S.tKind=r.value; trendRender(); });
   $("#t-band").onchange=e=>{ S.tBand=e.target.checked; trendRender(); };
   $("#t-nat").onchange=e=>{ S.tNat=e.target.checked; trendRender(); };
+  $("#t-val").onchange=e=>{ S.tVal=e.target.checked; trendRender(); };
   ar.onchange=()=>{ S.tArea=ar.value; trendList(); };
   $("#t-q").oninput=e=>{ S.tQuery=e.target.value; trendList(); };
   modeSync(); trendChips(); trendList(); trendRender();
@@ -366,7 +476,7 @@ async function openModal(code){
       layout.yaxis2={overlaying:"y",side:"right",gridcolor:"rgba(0,0,0,0)",
         title:{text:s2.unit||"",font:{size:11}},hoverformat:",.2f",zeroline:false};
     }
-    Plotly.newPlot(pd,tr,layout,{...PLOTCFG,
+    Plotly.newPlot(pd,withValues(tr,S.tVal),layout,{...PLOTCFG,
       toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,filename:`추이확대_${code}`}});
   };
   ov.onchange=draw; draw();
@@ -408,13 +518,6 @@ function classBreaks(vals, method, k){
 }
 const classIdx=(v,brk)=>{ for(let i=0;i<brk.length;i++) if(v<=brk[i]) return i;
   return brk.length-1; };
-function seqColors(k,rev){                           // 네이비 순차 색상
-  const c0=[232,240,248], c1=[0,55,107];
-  const arr=Array.from({length:k},(_,i)=>{const t=k===1?1:i/(k-1);
-    const c=c0.map((s,j)=>Math.round(s+(c1[j]-s)*t));
-    return `rgb(${c[0]},${c[1]},${c[2]})`;});
-  return rev?arr.reverse():arr;
-}
 async function getGeo(){
   if(!S.mGeo) S.mGeo=loadJSON("data/geo/sigungu.json");
   return S.mGeo;
@@ -437,13 +540,14 @@ function mapList(){
 async function mapRender(){
   if(!S.mCode){ return; }
   const year=+$("#m-year").value, method=$("#m-method").value,
-        k=+$("#m-k").value, rev=$("#m-rev").value==="1";
+        k=+$("#m-k").value, rev=$("#m-rev").value==="1",
+        pal=$("#m-pal").value, lblMode=$("#m-label").value;
   $("#m-title").textContent="지도 로딩 중…"; $("#m-info").textContent="";
   let geo,sr;
   try{ [geo,sr]=await Promise.all([getGeo(), getSeries(S.mCode)]); }
   catch(e){ $("#m-title").textContent="데이터 로드 오류: "+e.message; return; }
   const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
-      v:valAt(sr,r.code,year)}));
+      short:r.sigungu, v:valAt(sr,r.code,year)}));
   const has=rows.filter(r=>r.v!=null), miss=rows.filter(r=>r.v==null);
   $("#m-title").innerHTML=`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`;
   if(!has.length){
@@ -451,7 +555,7 @@ async function mapRender(){
     Plotly.purge("m-plot"); $("#m-legend").innerHTML=""; return;
   }
   const brk=classBreaks(has.map(r=>r.v), method, k);
-  const cols=seqColors(brk.length, rev);
+  const cols=rampColors(brk.length, rev, pal);
   // 이산 색계급용 colorscale(z=계급 인덱스)
   const cs=cols.flatMap((c,i)=>[[i/cols.length,c],[(i+1)/cols.length,c]]);
   const data=[];
@@ -468,6 +572,14 @@ async function mapRender(){
     marker:{line:{color:"#fff",width:.5}},
     customdata:has.map(r=>[r.name, fmt(r.v,sr.unit)]),
     hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
+  // 라벨(지역명·값) — 값 있는 지역은 계급색 기준, 없는 지역은 회색 배경 기준
+  const lblRows=[
+    ...has.map(r=>({code:r.code, short:r.short, vTxt:fmt(r.v,sr.unit),
+                    fill:cols[classIdx(r.v,brk)]})),
+    ...(lblMode==="name"||lblMode==="both"
+        ? miss.map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
+  const lt=mapLabelTrace(geo, lblRows, lblMode);
+  if(lt) data.push(lt);
   const layout={height:620, margin:{l:0,r:0,t:6,b:0},
     font:{family:"Noto Sans KR"},
     geo:{fitbounds:"locations", projection:{type:"mercator"}, visible:false,
@@ -490,8 +602,8 @@ async function mapRender(){
   $("#m-sub").textContent=
     `${year}년 · ${mtd} ${cols.length}계급 · n=${has.length}/${rows.length}`;
   gd.on("plotly_click", ev=>{
-    const p=ev.points?.[0]; if(!p||p.customdata.length<2) return;
-    const v=has.find(r=>r.code===p.location);
+    const p=ev.points?.[0]; if(!p||!p.location) return;     // 라벨·결측 레이어 제외
+    const v=has.find(r=>r.code===p.location); if(!v) return;
     const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;
     $("#m-info").innerHTML=`<b style="color:${RED}">${v.name}</b> — ${fmt(v.v,sr.unit)}
       · 전국 ${rank}위/${has.length} (내림차순)`;
@@ -503,7 +615,9 @@ function initMap(){
   Object.entries(S.cat.areas).forEach(([kk,v])=>ar.add(new Option(`${kk}. ${v}`,kk)));
   ar.onchange=()=>{ S.mArea=ar.value; mapList(); };
   $("#m-q").oninput=e=>{ S.mQuery=e.target.value; mapList(); };
-  ["m-year","m-method","m-k","m-rev"].forEach(id=>$("#"+id).onchange=mapRender);
+  fillPalette($("#m-pal"),"navy"); fillLabelSel($("#m-label"));
+  ["m-year","m-method","m-k","m-rev","m-pal","m-label"]
+    .forEach(id=>$("#"+id).onchange=mapRender);
   $("#m-save").onclick=()=>{ const gd=document.getElementById("m-plot");
     if(gd&&gd.data) Plotly.downloadImage(gd,{format:"png",scale:2,
       filename:`지도_${S.mCode}_${$("#m-year").value}`}); };

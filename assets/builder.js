@@ -208,7 +208,9 @@ function bTrend(){
     annotations:[{xref:"paper",yref:"paper",x:0,y:-.46,showarrow:false,xanchor:"left",
       font:{size:9.5,color:"#8a94a3"},
       text:`이용자 정의 지표(비공식) · 산식: ${bb.formula} · 결측 연도는 선 단절로 표시`}]};
-  Plotly.newPlot("b-trend",tr,layout,{...PLOTCFG,
+  const showVal=$("#b-tr-val").checked;
+  if(showVal){ layout.margin.t=20; layout.height=364; }
+  Plotly.newPlot("b-trend",withValues(tr,showVal),layout,{...PLOTCFG,
     toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,filename:`맞춤지표_추이_${bb.name}`}});
 }
 
@@ -216,17 +218,18 @@ function bTrend(){
 async function bMap(){
   const bb=B.built;
   const yi=+$("#b-m-year").value, method=$("#b-m-method").value,
-        k=+$("#b-m-k").value, rev=$("#b-m-rev").value==="1";
+        k=+$("#b-m-k").value, rev=$("#b-m-rev").value==="1",
+        pal=$("#b-m-pal").value, lblMode=$("#b-m-label").value;
   let geo; try{ geo=await getGeo(); }
   catch(e){ $("#b-msub").textContent="경계 로드 오류: "+e.message; return; }
   const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
-    v:bb.values[r.code][yi], rs:bb.reasons[r.code][yi]}));
+    short:r.sigungu, v:bb.values[r.code][yi], rs:bb.reasons[r.code][yi]}));
   const has=rows.filter(r=>r.v!=null),
         nd=rows.filter(r=>r.v==null&&r.rs!=="dz"),
         dz=rows.filter(r=>r.rs==="dz");
   if(!has.length){ $("#b-msub").textContent=`${bb.years[yi]}년 · 유효 값 없음`;
     Plotly.purge("b-mplot"); $("#b-mlegend").innerHTML=""; return; }
-  const brk=classBreaks(has.map(r=>r.v),method,k), cols=seqColors(brk.length,rev);
+  const brk=classBreaks(has.map(r=>r.v),method,k), cols=rampColors(brk.length,rev,pal);
   const cs=cols.flatMap((c,i)=>[[i/cols.length,c],[(i+1)/cols.length,c]]);
   const data=[];
   const grayLayer=(rs,col,lab)=>({type:"choropleth",geojson:geo,
@@ -241,6 +244,14 @@ async function bMap(){
     colorscale:cs,showscale:false,marker:{line:{color:"#fff",width:.5}},
     customdata:has.map(r=>[r.name,fmt(r.v,bb.unit)]),
     hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
+  // 라벨(지역명·값)
+  const lblRows=[
+    ...has.map(r=>({code:r.code, short:r.short, vTxt:fmt(r.v,bb.unit),
+                    fill:cols[classIdx(r.v,brk)]})),
+    ...(lblMode==="name"||lblMode==="both"
+        ? [...nd,...dz].map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
+  const lt=mapLabelTrace(geo, lblRows, lblMode);
+  if(lt) data.push(lt);
   const layout={height:600, margin:{l:0,r:0,t:6,b:34},
     font:{family:"Noto Sans KR"},
     geo:{fitbounds:"locations",projection:{type:"mercator"},visible:false,
@@ -330,13 +341,16 @@ function initBuilder(){
   $("#b-reset").onclick=()=>{ B.num=[]; B.den=null;
     $("#b-name").value=""; $("#b-unit").value=""; $("#b-coef").value="1"; refresh(); };
   $("#b-tr-band").onchange=()=>B.built&&bTrend();
+  $("#b-tr-val").onchange=()=>B.built&&bTrend();
+  fillPalette($("#b-m-pal"),"navy"); fillLabelSel($("#b-m-label"));
   const sd=$("#b-tr-sido"), sg=$("#b-tr-sgg");
   fillSido(sd); sd.add(new Option("(표시 안 함)",""),0); sd.value="";
   sd.onchange=()=>{ if(sd.value){ fillSgg(sg,sd.value); }
     else sg.innerHTML="<option value=''>—</option>"; B.built&&bTrend(); };
   sg.innerHTML="<option value=''>—</option>";
   sg.onchange=()=>B.built&&bTrend();
-  ["b-m-year","b-m-method","b-m-k","b-m-rev"].forEach(id=>$("#"+id).onchange=()=>B.built&&bMap());
+  ["b-m-year","b-m-method","b-m-k","b-m-rev","b-m-pal","b-m-label"]
+    .forEach(id=>$("#"+id).onchange=()=>B.built&&bMap());
   $("#b-msave").onclick=()=>{ const gd=document.getElementById("b-mplot");
     if(gd&&gd.data) Plotly.downloadImage(gd,{format:"png",scale:2,
       filename:`맞춤지표_지도`}); };

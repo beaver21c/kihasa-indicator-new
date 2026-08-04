@@ -101,6 +101,8 @@
       </select>
       <h3>📅 연도</h3><select id="f-year"></select>
       <h3>📁 영역</h3><select id="f-area"></select>
+      <label style="display:block;margin-top:8px">
+        <input type="checkbox" id="f-val"> 그래프에 값 표시</label>
       <button class="btn" id="f-save">🖼 전체 리포트 PNG 저장</button>
       <div class="hint">박스플롯은 비교집단 시·군·구 분포이며, ◆는 선택 지역, ┃는 비교집단
         단순평균임. 시·도 공식값(소계)과는 산출 방식이 다름.</div>
@@ -128,6 +130,8 @@
       <input type="text" id="c-q" placeholder="예: 어린이집, 자살, 고용">
       <h3 id="c-count">지표 선택</h3>
       <div class="listBox" id="c-list"></div>
+      <label style="display:block;margin-top:8px">
+        <input type="checkbox" id="c-val"> 그래프에 값 표시</label>
       <button class="btn ghost" id="c-clear">선택 전체 해제</button>
       <button class="btn" id="c-save">🖼 PNG 저장</button>
     </aside>
@@ -166,6 +170,8 @@
 
       <label style="display:block;margin-top:8px">
         <input type="checkbox" id="t-nat"> 전국 평균 기준선 표시</label>
+      <label style="display:block;margin-top:6px">
+        <input type="checkbox" id="t-val"> 그래프에 값 표시</label>
 
       <h3>📅 시작 / 종료</h3>
       <div class="row2"><select id="t-y0"></select><select id="t-y1"></select></div>
@@ -215,6 +221,8 @@
           <option value="1">낮을수록 진하게</option>
         </select>
       </div>
+      <h3>🎨 색상</h3><select id="m-pal"></select>
+      <h3>🏷 지도 라벨</h3><select id="m-label"></select>
       <button class="btn" id="m-save">🖼 PNG 저장</button>
       <div class="hint">경계: 행정안전부 행정동 경계 기반, 지표 시·군·구 체계(229개)로
         병합·재부여함. 구가 있는 시는 시 단위로 표시됨.</div>
@@ -273,6 +281,7 @@
           <h4 id="b-rtitle" style="padding-right:0"></h4>
           <div class="bmini">
             <label><input type="checkbox" id="b-tr-band" checked> Q1~Q3 밴드</label>
+            <label><input type="checkbox" id="b-tr-val"> 값 표시</label>
             <select id="b-tr-sido"></select><select id="b-tr-sgg"></select>
           </div>
           <div id="b-trend"></div>
@@ -294,6 +303,8 @@
               <option value="0" selected>높을수록 진하게</option>
               <option value="1">낮을수록 진하게</option>
             </select>
+            <select id="b-m-pal"></select>
+            <select id="b-m-label"></select>
             <button class="btn ghost" id="b-msave" style="width:auto;margin:0;padding:6px 12px">🖼 PNG</button>
           </div>
           <div class="meta" id="b-msub"></div>
