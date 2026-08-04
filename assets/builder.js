@@ -208,9 +208,10 @@ function bTrend(){
     annotations:[{xref:"paper",yref:"paper",x:0,y:-.46,showarrow:false,xanchor:"left",
       font:{size:9.5,color:"#8a94a3"},
       text:`이용자 정의 지표(비공식) · 산식: ${bb.formula} · 결측 연도는 선 단절로 표시`}]};
-  const showVal=$("#b-tr-val").checked;
-  if(showVal){ layout.margin.t=20; layout.height=364; }
-  Plotly.newPlot("b-trend",withValues(tr,showVal),layout,{...PLOTCFG,
+  const showVal=$("#b-tr-val").checked, fz=S.fs.btrend;
+  if(showVal){ layout.margin.t=10+Math.round(fz*1.3);
+               layout.height=344+Math.round(fz*2.2); }
+  Plotly.newPlot("b-trend",withValues(tr,showVal,fz),layout,{...PLOTCFG,
     toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,filename:`맞춤지표_추이_${bb.name}`}});
 }
 
@@ -250,7 +251,7 @@ async function bMap(){
                     fill:cols[classIdx(r.v,brk)]})),
     ...(lblMode==="name"||lblMode==="both"
         ? [...nd,...dz].map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
-  const lt=mapLabelTrace(geo, lblRows, lblMode);
+  const lt=mapLabelTrace(geo, lblRows, lblMode, S.fs.bmap);
   if(lt) data.push(lt);
   const layout={height:600, margin:{l:0,r:0,t:6,b:34},
     font:{family:"Noto Sans KR"},
@@ -342,7 +343,11 @@ function initBuilder(){
     $("#b-name").value=""; $("#b-unit").value=""; $("#b-coef").value="1"; refresh(); };
   $("#b-tr-band").onchange=()=>B.built&&bTrend();
   $("#b-tr-val").onchange=()=>B.built&&bTrend();
+  initStepper("fs-btrend","btrend",
+    ()=>{ if(B.built&&$("#b-tr-val").checked) bTrend(); },"값 글자");
   fillPalette($("#b-m-pal"),"navy"); fillLabelSel($("#b-m-label"));
+  initStepper("fs-bmap","bmap",
+    ()=>{ if(B.built&&$("#b-m-label").value!=="none") bMap(); },"라벨 글자");
   const sd=$("#b-tr-sido"), sg=$("#b-tr-sgg");
   fillSido(sd); sd.add(new Option("(표시 안 함)",""),0); sd.value="";
   sd.onchange=()=>{ if(sd.value){ fillSgg(sg,sd.value); }
