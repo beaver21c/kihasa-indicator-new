@@ -59,6 +59,8 @@ main.content{min-width:0}
 .feature ul{margin:8px 0 12px;padding-left:18px;color:var(--sub);line-height:1.8;font-size:13px}
 .feature .go{font-weight:700;cursor:pointer;color:var(--red)}
 
+/* 카드 그리드 — 연도별 추이·지도·지표 만들기 전용
+   (지역중심·지역맞춤은 아래 .rows/.indRow 행 레이아웃을 사용함) */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:12px}
 @media(max-width:520px){.cards{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
@@ -73,6 +75,94 @@ main.content{min-width:0}
 
 .groupTitle{grid-column:1/-1;margin:10px 0 -2px;font-size:14px;font-weight:700;
   color:var(--navy);border-left:4px solid var(--navy);padding-left:8px}
+
+/* ===== 지역중심·지역맞춤: 기존 kihasa-indicator 동일 디자인 =====
+   사이드바와 본문이 하나의 흰 카드 안에 들어가고, 지표는 "행"으로 나열됨(카드 그리드 아님).
+   색·크기·여백은 참조본의 Tailwind 클래스를 픽셀·hex로 환산한 값임.
+   전역 토큰을 건드리지 않도록 두 페이지 스코프로만 적용함(다른 4개 탭은 기존 디자인 유지). */
+#page-focus,#page-custom{--navy:#1a4f8a;--line:#e2e8f0;background:#f8fafc}
+
+/* 셸: 사이드바 + 본문 통합 카드 (max-w-1400, border #e2e8f0, radius 8px) */
+#page-focus .wrap,#page-custom .wrap{display:flex;gap:0;padding:0;
+  max-width:1400px;margin:16px auto;background:#fff;border:1px solid #e2e8f0;
+  border-radius:8px;overflow:hidden}
+#page-focus aside.panel,#page-custom aside.panel{width:288px;flex:none;
+  align-self:stretch;background:#fff;border:0;border-right:1px solid #e2e8f0;
+  border-radius:0;padding:16px;position:static;max-height:none;overflow:visible}
+#page-focus main.content,#page-custom main.content{flex:1;min-width:0;padding:16px}
+@media(max-width:900px){
+  #page-focus .wrap,#page-custom .wrap{flex-direction:column;margin:12px}
+  #page-focus aside.panel,#page-custom aside.panel{width:auto;
+    border-right:0;border-bottom:1px solid #e2e8f0}
+}
+
+/* 사이드바 폼 규격(참조본) */
+#page-focus .panel>h3:first-child,#page-custom .panel>h3:first-child{
+  font-size:14px;color:#334155;margin:0 0 12px;padding-bottom:8px;
+  border-bottom:1px solid #f1f5f9}
+#page-focus .panel h3,#page-custom .panel h3{font-size:12px;color:#475569;margin:12px 0 0}
+#page-focus .panel select,#page-custom .panel select,
+#page-focus .panel input[type=text],#page-custom .panel input[type=text]{
+  padding:8px;margin-top:4px;border-color:#cbd5e1;border-radius:6px;font-size:14px}
+#page-focus .btn,#page-custom .btn{padding:8px 0;border-radius:6px;font-weight:600;font-size:14px}
+/* 빈 상태·로딩: 점선 박스가 아닌 평문(참조본) */
+.rows>#status{background:none;border:0;border-radius:0;padding:64px 0;
+  color:#94a3b8;font-size:14px}
+
+/* 상단 지역 배너 (bg #1a4f8a, rounded-md, px-4 py-3, mb-3) */
+.rptHead{background:#1a4f8a;color:#fff;border-radius:6px;padding:12px 16px;margin:0 0 12px}
+.rptHead .ttl{font-size:18px;font-weight:700;line-height:1.3}
+.rptHead .ttl .yr{font-size:14px;font-weight:400;color:#dbeafe;margin-left:8px}
+.rptHead .sub{margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rptHead .rc{font-size:12px;color:#dbeafe;background:rgba(255,255,255,.15);
+  border-radius:9999px;padding:2px 8px}
+
+/* 범례 (선택지역 마름모 / 비교평균 원 / IQR 박스 / Min~Max 선) */
+.lgd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:8px 4px}
+.lgd .it{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569}
+.lgd i{display:inline-block}
+.lgd .dot{width:12px;height:12px;border-radius:9999px}
+.lgd .dia{width:12px;height:12px;transform:rotate(45deg)}
+.lgd .box{width:20px;height:12px;border-radius:2px}
+.lgd .ln{width:20px;height:2px}
+
+/* 지역맞춤 선택 지표 칩 (참조본 ChipList) */
+.selChips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
+.selChips .sc{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;
+  border-radius:9999px;font-size:12px;background:#e8f0fb;color:#1a4f8a;
+  border:1px solid #c5d8f5}
+.selChips .sc .x{margin-left:2px;font-weight:700;line-height:1;cursor:pointer;
+  background:none;border:0;color:#1a4f8a;font-size:13px;padding:0}
+.selChips .sc .x:hover{color:#dc2626}
+.selChips .none{font-size:12px;color:#94a3b8;padding:8px 0}
+
+/* 영역 그룹 머리글 (text-sm bold #1a4f8a, bg slate-50, px-3 py-1.5, mb-1) */
+.grpHead{font-size:14px;font-weight:700;color:#1a4f8a;background:#f8fafc;
+  padding:6px 12px;border-radius:6px;margin:0 0 4px}
+.grpBody{margin-bottom:16px}
+
+/* 지표 1건 = 12칸 그리드 행 (좌 3 / 중 2 / 우 7), 하단 구분선 slate-100 */
+.indRow{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;
+  align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9}
+.indRow .c-nm{grid-column:span 3}
+.indRow .c-vl{grid-column:span 2}
+.indRow .c-pl{grid-column:span 7}
+.indRow .nm{font-weight:600;color:#1e293b;font-size:14px;line-height:1.375}
+.indRow .un{font-size:12px;color:#94a3b8;margin-top:2px}
+.indRow .un .dim{color:#cbd5e1}
+.indRow .c-vl{text-align:right}
+.indRow .big{font-weight:700;color:#b91c1c;font-size:18px;line-height:1}
+.indRow .avg{color:#64748b;font-size:12px;margin-top:4px}
+.indRow .avg b{color:#1a4f8a;font-weight:500}
+.indRow .c-pl{min-width:0}
+.indRow .dist{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;
+  padding:0 4px;margin-top:-4px}
+.indRow .nostat{font-size:12px;color:#94a3b8;padding:12px 0}
+@media(max-width:639px){
+  .indRow .c-nm,.indRow .c-vl,.indRow .c-pl{grid-column:span 12}
+  .indRow{gap:2px}
+  .indRow .c-vl{text-align:left}
+}
 
 #status{grid-column:1/-1;background:#fff;border:1px dashed var(--line);border-radius:10px;
   padding:26px;text-align:center;color:var(--sub)}

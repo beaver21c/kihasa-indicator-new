@@ -33,6 +33,9 @@ const S={ cat:null, regions:[], cache:new Map(), tab:"home",
   /* 라벨 글자 크기(pt) — 화면별로 독립 조절 */
   fs:{ map:7, bmap:7, trend:9, focus:9, custom:9, btrend:9 } };
 const NAVY="#00457C", RED="#C8102E", GRAY="#8a94a3";
+/* 지역중심·지역맞춤 색 토큰 — 기존 kihasa-indicator(constants.js COLORS)와 동일 */
+const REFC={ target:"#c0392b", avg:"#1a4f8a", iqr:"#a8c5ff",
+             whisker:"#94a3b8", caption:"#64748b", brand:"#1a4f8a" };
 const PAL=["#C8102E","#00457C","#2E7D32","#7B1FA2","#E65100"];
 const PLOTCFG={displaylogo:false, responsive:true,
   modeBarButtonsToRemove:["lasso2d","select2d","autoScale2d","zoomIn2d","zoomOut2d"],
@@ -192,34 +195,79 @@ function fillSgg(sel,sido){ sel.innerHTML="";
 function fillYears(sel,years,def){ sel.innerHTML="";
   years.forEach(y=>sel.add(new Option(y+"년",y))); sel.value=def; }
 
-/* ---------- 박스플롯 카드 (지역중심·지역맞춤 공용) ---------- */
-function boxTraces(vals, selVal, selName, showVal, size){
-  const fz=size||9;
-  const t=[{type:"box",x:vals,orientation:"h",name:"비교집단",boxpoints:false,
-    marker:{color:NAVY},line:{width:1.6},fillcolor:"rgba(0,69,124,.15)",
-    hoverinfo:"x",showlegend:false,y0:""}];
-  const m=mean(vals);
-  if(m!=null) t.push({type:"scatter",mode:showVal?"markers+text":"markers",
-    x:[m],y:[""],name:"비교평균",
-    marker:{symbol:"line-ns-open",size:16,color:GRAY,line:{width:2}},
-    ...(showVal?{text:[fmt(m,"")],textposition:"bottom center",
-      textfont:{size:fz,color:GRAY,family:"Noto Sans KR"},cliponaxis:false}:{}),
-    hovertemplate:"평균 %{x:,.2f}<extra></extra>",showlegend:false});
-  if(selVal!=null) t.push({type:"scatter",mode:showVal?"markers+text":"markers",
-    x:[selVal],y:[""],name:selName,
-    marker:{symbol:"diamond",size:11,color:RED,line:{color:"#7a0a1c",width:1}},
-    ...(showVal?{text:[fmt(selVal,"")],textposition:"top center",
-      textfont:{size:fz+.5,color:RED,family:"Noto Sans KR"},cliponaxis:false}:{}),
-    hovertemplate:selName+" %{x:,.2f}<extra></extra>",showlegend:false});
-  return t;
+/* ---------- 박스플롯 행 (지역중심·지역맞춤 공용) ----------
+   기존 kihasa-indicator(React) 디자인과 동일한 도형 구성을 사용함:
+   위스커(Min~Max 선 + 양끝 캡) + IQR 사각형(Q1~Q3) + 평균 원 + 선택지역 마름모.
+   Plotly 기본 box trace가 아니라 shapes로 그리므로 굵기·색·비율이 참조본과 일치함. */
+function boxStats(sorted){                     // sorted: 오름차순 배열
+  if(!sorted.length) return null;
+  const n=sorted.length;
+  return {min:sorted[0], max:sorted[n-1], avg:mean(sorted),
+          q1:quantile(sorted,.25), q3:quantile(sorted,.75), n};
 }
-/* 값 표시 시 글자 크기에 맞춰 여백·높이를 늘려 라벨이 잘리지 않게 함 */
-const boxLayout=(showVal,size)=>{ const p=showVal?Math.round((size||9)*1.5):0;
-  return {margin:{l:8,r:14,t:showVal?6+p:6,b:showVal?26+p:26},
-  height:showVal?120+p*2:120,
-  xaxis:{zeroline:false,gridcolor:"#eef1f5",tickfont:{size:10.5},hoverformat:",.2f"},
-  yaxis:{visible:false},font:{family:"Noto Sans KR"},
-  paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)"}; };
+/* 참조본 표기 규칙: 1000 이상 정수, 100 이상 소수1, 그 미만 소수2.
+   1억 이상은 참조본에 없던 예산 규모이므로 기존 축약(억·조)을 유지함. */
+function fmtRef(v){
+  if(v==null||isNaN(v)) return "–";
+  const a=Math.abs(v);
+  if(a>=1e8) return fmt(v,"");
+  if(a>=1000) return v.toLocaleString("ko-KR",{maximumFractionDigits:0});
+  if(a>=100) return v.toFixed(1);
+  return v.toFixed(2);
+}
+function boxTraces(st, selVal, selName, showVal, size){
+  const fz=size||9;
+  const d=[{type:"scatter",x:[st.avg],y:[0],mode:showVal?"markers+text":"markers",
+    name:"비교평균",
+    marker:{color:REFC.avg,size:13,line:{color:"#fff",width:1.5}},
+    ...(showVal?{text:[fmtRef(st.avg)],textposition:"bottom center",
+      textfont:{size:fz,color:REFC.avg,family:"Noto Sans KR"},cliponaxis:false}:{}),
+    hovertemplate:"평균 %{x:.2f}<extra></extra>",showlegend:false}];
+  if(selVal!=null&&!isNaN(selVal)) d.push({type:"scatter",x:[selVal],y:[0],
+    mode:showVal?"markers+text":"markers", name:selName||"선택지역",
+    marker:{color:REFC.target,size:14,symbol:"diamond",line:{color:"#fff",width:1.5}},
+    ...(showVal?{text:[fmtRef(selVal)],textposition:"top center",
+      textfont:{size:fz+.5,color:REFC.target,family:"Noto Sans KR"},cliponaxis:false}:{}),
+    hovertemplate:(selName||"선택지역")+" %{x:.2f}<extra></extra>",showlegend:false});
+  return d;
+}
+function boxLayout(st, showVal, size){
+  const span=st.max-st.min;
+  const pad=span*0.08 || Math.abs(st.max)*0.08 || 1;
+  const p=showVal?Math.round((size||9)*1.6):0;   // 값 라벨 공간
+  return {height:78+p*2, margin:{l:8,r:8,t:6+p,b:22+p}, showlegend:false,
+    paper_bgcolor:"#fff", plot_bgcolor:"#fff",
+    font:{family:"Noto Sans KR, sans-serif",size:10,color:REFC.caption},
+    xaxis:{range:[st.min-pad, st.max+pad], showgrid:false, zeroline:false,
+      tickfont:{size:10,color:REFC.caption}},
+    yaxis:{visible:false, range:[-1,1], fixedrange:true},
+    shapes:[
+      {type:"line",x0:st.min,x1:st.max,y0:0,y1:0,line:{color:REFC.whisker,width:2}},
+      {type:"line",x0:st.min,x1:st.min,y0:-.18,y1:.18,line:{color:REFC.whisker,width:2}},
+      {type:"line",x0:st.max,x1:st.max,y0:-.18,y1:.18,line:{color:REFC.whisker,width:2}},
+      {type:"rect",x0:st.q1,x1:st.q3,y0:-.28,y1:.28,fillcolor:REFC.iqr,
+       line:{width:0},layer:"below"}]};
+}
+const BOXCFG={displayModeBar:false, responsive:true};   // 참조본과 동일(모드바 없음)
+
+/* 리포트 상단 지역 배너 + 범례 (참조본 동일 구성) */
+function reportHead(region, year, basis, extra){
+  const r=S.regions.find(x=>x.code===region)||{};
+  const chip=t=>`<span class="rc">${t}</span>`;
+  return `<div class="rptHead">
+    <div class="ttl">${r.sido||""} ${r.sigungu||""}
+      <span class="yr">· ${year}년</span></div>
+    <div class="sub">${chip(basisLabel(basis)+" 비교")}${
+      r.type7!=null?chip((S.cat.type7_labels||{})[r.type7]||""):""}${
+      extra?chip(extra):""}</div>
+  </div>`;
+}
+const legendHTML=()=>`<div class="lgd">
+  <span class="it"><i class="dia" style="background:${REFC.target}"></i>선택지역</span>
+  <span class="it"><i class="dot" style="background:${REFC.avg}"></i>비교평균</span>
+  <span class="it"><i class="box" style="background:${REFC.iqr}"></i>IQR (Q1~Q3)</span>
+  <span class="it"><i class="ln" style="background:${REFC.whisker}"></i>Min~Max</span>
+</div>`;
 
 async function renderBoxCards(host, codes, year, region, basis, groupByArea, showVal, size){
   host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
@@ -227,25 +275,48 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
   try{ series=await Promise.all(codes.map(getSeries)); }
   catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
   st.remove();
-  const grp=groupCodes(basis,region), gLab=basisLabel(basis), rName=regName(region);
-  let lastArea=null;
+  const grp=groupCodes(basis,region), rName=regName(region);
+  let lastArea=null, sec=null;
   for(const sr of series){
     const it=item(sr.code);
     if(groupByArea && it && it.area_name!==lastArea){
       lastArea=it.area_name;
-      host.append(el("div","groupTitle",`${it.area}. ${lastArea}`));
+      host.append(el("div","grpHead",`${it.area}. ${lastArea}`));
+      sec=el("div","grpBody"); host.append(sec);
     }
+    const box=sec||host;
     const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
+    const stt=boxStats(vals);
     const sv=valAt(sr,region,year);
-    const card=el("div","card");
-    card.append(el("h4",null,`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`));
-    card.append(el("div","meta",
-      `${year}년 · ${gLab} n=${vals.length}${vals.length?"":" (해당 연도 데이터 없음)"} · <b style="color:${RED}">◆ ${rName}</b>`));
-    if(sv==null) card.append(el("span","nodata","데이터 없음"));
-    const pd=el("div","plot"); card.append(pd); host.append(card);
-    Plotly.newPlot(pd, boxTraces(vals,sv,rName,showVal,size), boxLayout(showVal,size),
-      {...PLOTCFG, toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
-        filename:`${sr.code}_${year}`}});
+    const areaLab=(!groupByArea&&it)?`${it.area}. ${it.area_name}`:"";
+
+    const row=el("div","indRow");
+    // 좌: 지표명 · 단위(·영역)
+    const c1=el("div","c-nm");
+    c1.append(el("div","nm",sr.name));
+    c1.append(el("div","un",
+      `단위: ${sr.unit||"–"}${areaLab?` <span class="dim">· ${areaLab}</span>`:""}`));
+    // 중: 선택지역 값 / 비교평균
+    const c2=el("div","c-vl");
+    c2.append(el("div","big",fmtRef(sv)));
+    c2.append(el("div","avg",`평균 <b>${fmtRef(stt&&stt.avg)}</b>`));
+    // 우: 박스플롯 + 분포 요약
+    const c3=el("div","c-pl");
+    row.append(c1,c2,c3); box.append(row);
+
+    if(!stt){
+      c3.append(el("div","nostat",`${year}년 비교집단 데이터 없음`));
+      continue;
+    }
+    const pd=el("div"); c3.append(pd);
+    pd.style.width="100%";
+    pd.style.height=(78+(showVal?Math.round((size||9)*1.6):0)*2)+"px";
+    c3.append(el("div","dist",
+      `<span>Min ${fmtRef(stt.min)}</span><span>Q1 ${fmtRef(stt.q1)}</span>`+
+      `<span>평균 ${fmtRef(stt.avg)}</span><span>Q3 ${fmtRef(stt.q3)}</span>`+
+      `<span>Max ${fmtRef(stt.max)}</span><span>N ${stt.n}</span>`));
+    Plotly.newPlot(pd, boxTraces(stt,sv,rName,showVal,size),
+      boxLayout(stt,showVal,size), BOXCFG);
   }
   if(!series.length){ const e0=el("div",null,"표시할 지표가 없다."); e0.id="status"; host.append(e0); }
 }
@@ -258,29 +329,41 @@ async function saveReportPNG(codes, year, region, basis, fname, btn, showVal, si
     const series=await Promise.all(codes.map(getSeries));
     const grp=groupCodes(basis,region), rName=regName(region);
     const n=series.length, H=showVal?118+Math.round((size||9)*2.2):118,
-          data=[], ann=[], layout={
+          data=[], ann=[], shp=[], layout={
       width:900, height:80+n*H, margin:{l:14,r:20,t:60,b:16}, showlegend:false,
       font:{family:"Noto Sans KR"}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",
       grid:{rows:n,columns:1,pattern:"independent",ygap:.62},
       title:{text:`지역사회보장지표 리포트 — ${rName} (${year}년, ${basisLabel(basis)} 비교)`,
-        font:{size:15,color:NAVY},x:.02}};
+        font:{size:15,color:REFC.brand},x:.02}};
     series.forEach((sr,i)=>{
       const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y";
       const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
-      const empty=!vals.length;
-      if(!empty) boxTraces(vals, valAt(sr,region,year), rName, showVal, size)
-        .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
-      else data.push({type:"scatter",x:[0],y:[""],mode:"markers",
-        marker:{opacity:0},hoverinfo:"skip",showlegend:false,xaxis:ax,yaxis:ay});
-      layout["xaxis"+(i?i+1:"")]={gridcolor:"#eef1f5",tickfont:{size:9},zeroline:false,
-        visible:!empty};
-      layout["yaxis"+(i?i+1:"")]={visible:false};
+      const stt=boxStats(vals), empty=!stt;
+      if(!empty){
+        boxTraces(stt, valAt(sr,region,year), rName, showVal, size)
+          .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
+        const pad=(stt.max-stt.min)*0.08 || Math.abs(stt.max)*0.08 || 1;
+        layout["xaxis"+(i?i+1:"")]={range:[stt.min-pad,stt.max+pad],showgrid:false,
+          zeroline:false,tickfont:{size:9,color:REFC.caption}};
+        // 위스커·IQR은 서브플롯 축에 고정해 그림(화면 표시와 동일 도형)
+        const L=(x0,x1,y0,y1)=>({type:"line",xref:ax,yref:ay,x0,x1,y0,y1,
+          line:{color:REFC.whisker,width:2}});
+        shp.push(L(stt.min,stt.max,0,0), L(stt.min,stt.min,-.18,.18),
+                 L(stt.max,stt.max,-.18,.18),
+                 {type:"rect",xref:ax,yref:ay,x0:stt.q1,x1:stt.q3,y0:-.28,y1:.28,
+                  fillcolor:REFC.iqr,line:{width:0},layer:"below"});
+      }else{
+        data.push({type:"scatter",x:[0],y:[0],mode:"markers",
+          marker:{opacity:0},hoverinfo:"skip",showlegend:false,xaxis:ax,yaxis:ay});
+        layout["xaxis"+(i?i+1:"")]={visible:false};
+      }
+      layout["yaxis"+(i?i+1:"")]={visible:false,range:[-1,1]};
       ann.push({xref:ax+" domain",yref:ay+" domain",x:0,y:1.42,showarrow:false,
-        xanchor:"left",font:{size:11.5,color:empty?"#9aa3af":"#1f2937"},
+        xanchor:"left",font:{size:11.5,color:empty?"#9aa3af":"#1e293b"},
         text:`<b>${sr.code}</b> ${sr.name}${sr.unit?` (${sr.unit})`:""}`+
              (empty?`  <i>· ${year}년 데이터 없음</i>`:"")});
     });
-    layout.annotations=ann;
+    layout.annotations=ann; layout.shapes=shp;
     const url=await Plotly.toImage({data,layout},{format:"png",width:900,
       height:layout.height,scale:2});
     const a=document.createElement("a"); a.href=url; a.download=fname; a.click();
@@ -298,6 +381,8 @@ function initFocus(){
   const go=()=>{ S.region=sg.value; S.basis=bs.value; S.year=+yr.value; S.area=ar.value;
     const codes=S.cat.items.filter(i=>i.kind==="지표")
       .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
+    $("#f-head").innerHTML=reportHead(S.region,S.year,S.basis,`지표 ${codes.length}개`)
+      +legendHTML();
     renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true,
       S.fVal, S.fs.focus); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
@@ -332,11 +417,17 @@ function customList(){
 }
 function customRender(){
   const host=$("#c-cards");
-  if(!S.cSel.size){ host.innerHTML="";
+  if(!S.cSel.size){ host.innerHTML=""; $("#c-head").innerHTML="";
     const e0=el("div",null,`좌측에서 지표를 선택하면 박스플롯이 표시된다 (최대 ${MAXC}개).`);
     e0.id="status"; host.append(e0); return; }
-  renderBoxCards(host,[...S.cSel],+$("#c-year").value,$("#c-sgg").value,$("#c-basis").value,
-    false,S.cVal,S.fs.custom);
+  const yr=+$("#c-year").value, rg=$("#c-sgg").value, bs=$("#c-basis").value;
+  const chips=[...S.cSel].map(c=>`<span class="sc">${(item(c)||{}).name||c}`+
+    `<button class="x" data-c="${c}" aria-label="제거">×</button></span>`).join("");
+  $("#c-head").innerHTML=reportHead(rg,yr,bs,`선택 ${S.cSel.size}개`)
+    +`<div class="selChips">${chips}</div>`+legendHTML();
+  $("#c-head").querySelectorAll(".selChips .x").forEach(b=>b.onclick=()=>{
+    S.cSel.delete(b.dataset.c); customList(); customRender(); });
+  renderBoxCards(host,[...S.cSel],yr,rg,bs,false,S.cVal,S.fs.custom);
 }
 function initCustom(){
   const sd=$("#c-sido"), sg=$("#c-sgg"), yr=$("#c-year"), ar=$("#c-area");
