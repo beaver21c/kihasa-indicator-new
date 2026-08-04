@@ -7,20 +7,61 @@ const NLQ_BASE="https://generativelanguage.googleapis.com/v1beta";
 const NLQ_COEF=[1,100,1000,100000,0.001,0.000001];
 let nlqModels=null;                                  // 세션 내 모델 목록 캐시
 
-/* ---------- API 키 관리 ---------- */
+/* ---------- API 키 관리 ----------
+   키는 브라우저 저장소에만 둠. 서버·저장소에 기록하지 않음.
+   session: 탭을 닫으면 삭제 / local: 직접 삭제할 때까지 유지 */
 const getKey=()=>sessionStorage.getItem("gemini_key")||localStorage.getItem("gemini_key")||"";
+const keyScope=()=>localStorage.getItem("gemini_key") ? "local"
+                 : sessionStorage.getItem("gemini_key") ? "session" : "";
 function setKey(k, persist){
   sessionStorage.removeItem("gemini_key"); localStorage.removeItem("gemini_key");
   if(k) (persist?localStorage:sessionStorage).setItem("gemini_key",k);
-  nlqModels=null; nlqSync();
+  nlqModels=null; nlqVerified=null; nlqSync();
 }
 function nlqSync(){
-  const has=!!getKey();
+  const has=!!getKey(), sc=keyScope();
   $("#q-go").disabled=!has;
-  $("#q-key").textContent=has?"🔑 키 설정됨":"🔑 API 키 설정";
+  $("#q-key").textContent=has?"🔑 키 변경":"🔑 API 키 설정";
   $("#q-text").placeholder=has
     ?"만들고 싶은 지표를 문장으로 설명 (예: 노인 천 명당 노인복지시설 수)"
-    :"먼저 우측 [API 키 설정]에서 Gemini API 키를 입력할 것";
+    :"먼저 [API 키 설정]에서 Gemini API 키를 입력할 것 — 사용법은 [사용 안내] 참조";
+  const el=$("#q-keystate"); if(!el) return;
+  if(!has){
+    el.innerHTML=`키 미설정 — 이 기능만 비활성 상태이며 아래 수동 빌더는 정상 사용 가능함`;
+    return;
+  }
+  const dur = sc==="local"
+    ? "직접 [키 삭제]를 누르거나 브라우저 데이터를 지울 때까지 유지됨"
+    : "이 탭을 닫으면 삭제됨(다음 접속 시 다시 입력 필요)";
+  const badge = nlqVerified===true ? `<b style="color:#15803d">확인됨 ✓</b>`
+              : nlqVerified===false ? `<b style="color:${RED}">확인 실패</b>`
+              : `미확인`;
+  el.innerHTML=`키 설정됨 · 보관: <b>${sc==="local"?"이 브라우저에 저장":"이 탭에서만"}</b>`+
+    ` — ${dur} · 연결 ${badge}`+
+    (nlqVerified===true&&nlqModelUsed?` <span class="cd">(${nlqModelUsed})</span>`:"");
+}
+
+/* ---------- 연결 확인 ---------- */
+let nlqVerified=null, nlqModelUsed="";
+async function nlqCheck(){
+  const box=$("#q-mtest"); box.style.display="block";
+  const key=getKey();
+  if(!key){ box.innerHTML=`<b style="color:${RED}">키가 입력되지 않음</b>`; return; }
+  box.innerHTML="확인 중…";
+  try{
+    const models=await listNlqModels(key);
+    nlqVerified=true; nlqModelUsed=models[0];
+    box.innerHTML=`<b style="color:#15803d">정상 ✓</b> 사용 가능한 모델 ${models.length}개 `+
+      `<span class="cd">· 우선 사용 모델 ${models[0]}</span><br>`+
+      `<span class="cd">보관 방식: ${keyScope()==="local"
+        ? "이 브라우저에 저장 — 직접 삭제 전까지 유지"
+        : "이 탭에서만 — 탭을 닫으면 삭제"}</span>`;
+  }catch(e){
+    nlqVerified=false; nlqModelUsed="";
+    box.innerHTML=`<b style="color:${RED}">확인 실패</b> — ${e.message}<br>`+
+      `<span class="cd">키 값과 Google AI Studio의 사용 설정을 확인할 것.</span>`;
+  }
+  nlqSync();
 }
 
 /* ---------- 모델 목록·우선순위(무료 티어: flash 계열 우선) ---------- */
@@ -167,17 +208,39 @@ async function nlqRun(){
 }
 
 /* ---------- 초기화·모달 ---------- */
+const storeMode=()=>(document.querySelector('input[name=q-store]:checked')||{}).value==="local";
 function initNLQ(){
   $("#q-go").onclick=nlqRun;
   $("#q-text").onkeydown=e=>{ if(e.key==="Enter"&&!$("#q-go").disabled) nlqRun(); };
-  $("#q-key").onclick=()=>{ $("#q-modal").style.display="flex";
+
+  // 키 설정 모달
+  $("#q-key").onclick=()=>{
+    $("#q-modal").style.display="flex";
     $("#q-kin").value=getKey();
-    $("#q-persist").checked=!!localStorage.getItem("gemini_key"); };
+    const local=keyScope()==="local";
+    document.querySelectorAll('input[name=q-store]').forEach(r=>{
+      r.checked = (r.value==="local")===local; });
+    $("#q-mtest").style.display="none"; $("#q-mtest").innerHTML="";
+  };
   $("#q-mclose").onclick=()=>$("#q-modal").style.display="none";
   $("#q-modal").onclick=e=>{ if(e.target.id==="q-modal") $("#q-modal").style.display="none"; };
-  $("#q-msave").onclick=()=>{ setKey($("#q-kin").value.trim(), $("#q-persist").checked);
-    $("#q-modal").style.display="none"; };
+  $("#q-msave").onclick=()=>{ setKey($("#q-kin").value.trim(), storeMode());
+    if(getKey()) nlqCheck(); else $("#q-modal").style.display="none"; };
+  $("#q-mcheck").onclick=()=>{
+    const typed=$("#q-kin").value.trim();
+    if(typed && typed!==getKey()) setKey(typed, storeMode());   // 입력값 먼저 반영 후 확인
+    nlqCheck();
+  };
   $("#q-mdel").onclick=()=>{ setKey("",false); $("#q-kin").value="";
-    $("#q-modal").style.display="none"; };
+    $("#q-mtest").style.display="none"; $("#q-modal").style.display="none"; };
+
+  // 사용 안내 모달
+  $("#q-help").onclick=()=>$("#q-hmodal").style.display="flex";
+  $("#q-hclose").onclick=()=>$("#q-hmodal").style.display="none";
+  $("#q-hmodal").onclick=e=>{ if(e.target.id==="q-hmodal") $("#q-hmodal").style.display="none"; };
+
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"){
+    $("#q-modal").style.display="none"; $("#q-hmodal").style.display="none"; }});
+
   nlqSync();
 }

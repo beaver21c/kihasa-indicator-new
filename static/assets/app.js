@@ -31,7 +31,7 @@ const S={ cat:null, regions:[], cache:new Map(), tab:"home",
   mCode:null, mArea:"ALL", mQuery:"", mGeo:null,
   mPal:"navy", mLabel:"none",
   /* 라벨 글자 크기(pt) — 화면별로 독립 조절 */
-  fs:{ map:7, bmap:7, trend:9, focus:9, custom:9, btrend:9 } };
+  fs:{ map:7, bmap:7, trend:9, focus:9, custom:9, btrend:9, bcmp:9 } };
 const NAVY="#00457C", RED="#C8102E", GRAY="#8a94a3";
 /* 지역중심·지역맞춤 색 토큰 — 기존 kihasa-indicator(constants.js COLORS)와 동일 */
 const REFC={ target:"#c0392b", avg:"#1a4f8a", iqr:"#a8c5ff",

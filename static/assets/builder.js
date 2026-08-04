@@ -3,8 +3,10 @@
 "use strict";
 
 const B={ num:[], den:null, coef:1, name:"", unit:"", built:null };
-const COEFS=[["×1 (원값)",1],["×100 (백분율)",100],["×1,000 (천 명당)",1000],
-  ["×100,000 (십만 명당)",100000],["÷1,000",0.001],["÷1,000,000",0.000001]];
+/* 계수 표기는 배수만 표시함(천 명당·백분율 등 해석 문구는 붙이지 않음 —
+   같은 배수라도 분모에 따라 의미가 달라져 오해 소지가 있음) */
+const COEFS=[["×1",1],["×100",100],["×1,000",1000],
+  ["×100,000",100000],["÷1,000",0.001],["÷1,000,000",0.000001]];
 const coefLabel=k=>(COEFS.find(c=>c[1]===k)||["×"+k])[0];
 
 /* ---------- 가용연도 유틸 ---------- */
@@ -179,6 +181,42 @@ const formulaText=()=>
   `(${B.num.map(c=>`${item(c).name}[${c}]`).join(" + ")})`+
   (B.den?` ÷ ${item(B.den).name}[${B.den}]`:"")+` ${coefLabel(B.coef)}`;
 
+/* ---------- 결과: 지역 비교 (지역맞춤 화면과 동일 구성) ---------- */
+function bCompare(){
+  const bb=B.built; if(!bb) return;
+  const host=$("#b-cmp"); host.innerHTML="";
+  const yi=Math.min(+$("#b-c-year").value||0, bb.years.length-1);
+  const year=bb.years[yi], rg=$("#b-sgg").value, basis=$("#b-basis").value;
+  const showVal=$("#b-c-val").checked, size=S.fs.bcmp;
+  $("#b-cmp-head").innerHTML=reportHead(rg,year,basis,"이용자 정의 지표")+legendHTML();
+
+  const grp=groupCodes(basis,rg);
+  const vals=grp.map(c=>(bb.values[c]||[])[yi]).filter(v=>v!=null).sort((a,b)=>a-b);
+  const stt=boxStats(vals), sv=(bb.values[rg]||[])[yi];
+
+  const row=el("div","indRow");
+  const c1=el("div","c-nm");
+  c1.append(el("div","nm", bb.name||"(이름 없음)"));
+  c1.append(el("div","un",
+    `단위: ${bb.unit||"–"} <span class="dim">· ${bb.formula}</span>`));
+  const c2=el("div","c-vl");
+  c2.append(el("div","big", fmtRef(sv)));
+  c2.append(el("div","avg", `평균 <b>${fmtRef(stt&&stt.avg)}</b>`));
+  const c3=el("div","c-pl");
+  row.append(c1,c2,c3); host.append(row);
+
+  if(!stt){ c3.append(el("div","nostat",`${year}년 비교집단 유효 값 없음`)); return; }
+  const pd=el("div"); c3.append(pd);
+  pd.style.width="100%";
+  pd.style.height=(78+(showVal?Math.round((size||9)*1.6):0)*2)+"px";
+  c3.append(el("div","dist",
+    `<span>Min ${fmtRef(stt.min)}</span><span>Q1 ${fmtRef(stt.q1)}</span>`+
+    `<span>평균 ${fmtRef(stt.avg)}</span><span>Q3 ${fmtRef(stt.q3)}</span>`+
+    `<span>Max ${fmtRef(stt.max)}</span><span>N ${stt.n}</span>`));
+  Plotly.newPlot(pd, boxTraces(stt,sv,regName(rg),showVal,size),
+    boxLayout(stt,showVal,size), BOXCFG);
+}
+
 /* ---------- 결과: 추이 ---------- */
 function bTrend(){
   const bb=B.built, yrs=bb.years;
@@ -294,10 +332,12 @@ function bGo(){
   $("#b-rtitle").innerHTML=`${B.built.name}${B.built.unit?
     ` <span class="meta">(${B.built.unit})</span>`:""}
     <span class="unoff">이용자 정의(비공식)</span>`;
-  const ysel=$("#b-m-year"); ysel.innerHTML="";
-  B.built.years.forEach((y,i)=>ysel.add(new Option(y+"년",i)));
-  ysel.value=String(B.built.years.length-1);
-  bTrend(); bMap();
+  [["#b-m-year"],["#b-c-year"]].forEach(([id])=>{
+    const sel=$(id); sel.innerHTML="";
+    B.built.years.forEach((y,i)=>sel.add(new Option(y+"년",i)));
+    sel.value=String(B.built.years.length-1);
+  });
+  bCompare(); bTrend(); bMap();
   $("#b-results").scrollIntoView({behavior:"smooth"});
 }
 function shareURL(){
@@ -341,6 +381,15 @@ function initBuilder(){
   $("#b-go").onclick=bGo; $("#b-share").onclick=shareURL;
   $("#b-reset").onclick=()=>{ B.num=[]; B.den=null;
     $("#b-name").value=""; $("#b-unit").value=""; $("#b-coef").value="1"; refresh(); };
+  // 지역 비교(지역맞춤과 동일 구성) — 사이드바 첫 줄 컨트롤
+  const bsd=$("#b-sido"), bsg=$("#b-sgg");
+  fillSido(bsd); bsd.value="경기도"; fillSgg(bsg,bsd.value); bsg.value="41110";
+  bsd.onchange=()=>{ fillSgg(bsg,bsd.value); if(B.built) bCompare(); };
+  [bsg,$("#b-basis"),$("#b-c-year"),$("#b-c-val")]
+    .forEach(x=>x.onchange=()=>{ if(B.built) bCompare(); });
+  initStepper("fs-bcmp","bcmp",
+    ()=>{ if(B.built&&$("#b-c-val").checked) bCompare(); },"값 글자");
+
   $("#b-tr-band").onchange=()=>B.built&&bTrend();
   $("#b-tr-val").onchange=()=>B.built&&bTrend();
   initStepper("fs-btrend","btrend",

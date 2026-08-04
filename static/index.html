@@ -253,7 +253,18 @@
 <section class="page" id="page-build" style="display:none">
   <div class="wrap">
     <aside class="panel">
-      <h3>변수 목록 (지표·구성데이터)</h3>
+      <h3>지역 비교 설정</h3>
+      <h3>📍 시·도</h3><select id="b-sido"></select>
+      <h3>시·군·구</h3><select id="b-sgg"></select>
+      <h3>⚖️ 비교 기준</h3>
+      <select id="b-basis">
+        <option value="전국">전국 비교</option>
+        <option value="광역" selected>광역(시·도) 내 비교</option>
+        <option value="유형">시·군·구 유형별 비교</option>
+      </select>
+
+      <h3 style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0">
+        변수 목록 (지표·구성데이터)</h3>
       <h3>📁 영역</h3><select id="b-area"></select>
       <h3>🔍 검색</h3>
       <input type="text" id="b-q" placeholder="예: 어린이집, 예산, 인구">
@@ -270,7 +281,9 @@
           <input type="text" id="q-text" placeholder="">
           <button class="btn" id="q-go" style="margin:0;flex:.28" disabled>AI 해석</button>
           <button class="btn ghost" id="q-key" style="margin:0;flex:.3">🔑 API 키 설정</button>
+          <button class="btn ghost" id="q-help" style="margin:0;flex:.22">❓ 사용 안내</button>
         </div>
+        <div class="cd" id="q-keystate" style="margin-top:6px"></div>
         <div class="cd" id="q-status" style="margin-top:6px"></div>
         <div class="prevBox" id="q-result" style="display:none"></div>
         <div class="hint">외부로 전송되는 것은 질의문과 지표 목록(공개 메타)뿐이며 지표 값
@@ -302,6 +315,18 @@
       </div>
 
       <div id="b-results" style="display:none">
+        <div class="card" style="padding:12px;margin-top:12px">
+          <h4 style="padding-right:0">지역 비교
+            <span class="unoff">이용자 정의(비공식)</span></h4>
+          <div class="bmini">
+            <select id="b-c-year"></select>
+            <label><input type="checkbox" id="b-c-val"> 값 표시</label>
+            <span id="fs-bcmp"></span>
+          </div>
+          <div id="b-cmp-head"></div>
+          <div class="rows" id="b-cmp" style="border:0;padding:0"></div>
+        </div>
+
         <div class="card" style="padding:12px;margin-top:12px">
           <h4 id="b-rtitle" style="padding-right:0"></h4>
           <div class="bmini">
@@ -346,20 +371,86 @@
 
 <!-- API 키 모달 -->
 <div class="modalBack" id="q-modal" style="display:none">
-  <div class="modal" style="max-width:520px">
+  <div class="modal" style="max-width:560px">
     <div class="bar"><h4>Gemini API 키 설정</h4>
       <button class="close" id="q-mclose">닫기</button></div>
     <input type="password" id="q-kin" placeholder="AIza… 형식의 API 키"
       style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;font:inherit">
-    <label style="display:block;margin:10px 0;font-size:12.5px">
-      <input type="checkbox" id="q-persist"> 이 브라우저에 저장(공용 PC에서는 권장하지 않음.
-      미체크 시 탭을 닫으면 삭제됨)</label>
-    <div class="hint">키는 Google 서버 호출에만 사용되며 본 저장소·제3자에게 전송되지 않음.
-      Google AI Studio에서 무료 키 발급 가능하며, 키 설정에서 리퍼러(웹사이트) 제한을
-      걸어두는 것을 권장함.</div>
+
+    <div style="margin:10px 0;font-size:12.5px">
+      <b>키 보관 방식</b>
+      <label style="display:block;margin-top:6px">
+        <input type="radio" name="q-store" value="session" checked>
+        <b>이 탭에서만 사용</b>(권장) — 탭이나 브라우저를 닫으면 즉시 삭제됨</label>
+      <label style="display:block;margin-top:4px">
+        <input type="radio" name="q-store" value="local">
+        <b>이 브라우저에 저장</b> — 직접 삭제하거나 브라우저 데이터를 지우기 전까지 유지됨
+        (공용 PC에서는 사용하지 말 것)</label>
+    </div>
+
+    <div class="hint">키는 사용자의 브라우저에만 보관되며 본 저장소·서버·제3자에 전송·기록되지
+      않음. 대시보드는 키를 Google 서버 호출에만 쓰고, 주소창에 노출되지 않도록 HTTP
+      헤더로만 전달함. 다른 기기·다른 브라우저에서는 다시 입력해야 함.</div>
+
+    <div class="prevBox" id="q-mtest" style="display:none;margin-top:10px"></div>
     <div class="row2" style="margin-top:10px">
       <button class="btn" id="q-msave">저장</button>
-      <button class="btn ghost" id="q-mdel" style="flex:.5">키 삭제</button>
+      <button class="btn ghost" id="q-mcheck" style="flex:.6">🔍 연결 확인</button>
+      <button class="btn ghost" id="q-mdel" style="flex:.45">키 삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사용 안내 모달 -->
+<div class="modalBack" id="q-hmodal" style="display:none">
+  <div class="modal" style="max-width:680px">
+    <div class="bar"><h4>자연어로 지표 만들기 — 사용 안내</h4>
+      <button class="close" id="q-hclose">닫기</button></div>
+    <div style="font-size:13px;line-height:1.7">
+      <h4 style="margin:10px 0 4px;font-size:13.5px">1. 무엇을 하는 기능인가</h4>
+      <p style="margin:0 0 10px">문장으로 설명하면 AI가 <b>산식만</b> 설계해 아래 슬롯에
+        배치함. 예: "노인 천 명당 노인복지시설 수" → 분자에 노인복지시설 수, 분모에 노인인구,
+        계수 ×1,000. 실제 계산·검증·그래프·지도는 대시보드가 브라우저 안에서 직접 수행하므로
+        <b>지표 값 데이터는 외부로 나가지 않음</b>. 외부로 전송되는 것은 입력한 문장과
+        지표 목록(코드·이름·단위·가용연도) 뿐임.</p>
+
+      <h4 style="margin:10px 0 4px;font-size:13.5px">2. API 키 발급 방법</h4>
+      <p style="margin:0 0 6px">Google 계정이 있으면 무료로 받을 수 있음.</p>
+      <ol style="margin:0 0 10px;padding-left:20px">
+        <li><a href="https://aistudio.google.com/apikey" target="_blank"
+            rel="noopener">Google AI Studio → API keys</a> 접속 후 Google 계정 로그인</li>
+        <li><b>Create API key</b> 클릭 → 프로젝트 선택(없으면 자동 생성)</li>
+        <li>생성된 <code>AIza…</code> 형식 문자열을 복사</li>
+        <li>이 화면 [🔑 API 키 설정]에 붙여넣고 저장</li>
+      </ol>
+      <p style="margin:0 0 10px">발급 화면에서 <b>웹사이트(리퍼러) 제한</b>을 걸어두면
+        키가 유출돼도 다른 곳에서 쓰지 못함. 무료 등급은 분당·일별 호출 한도가 있으며
+        한도를 넘으면 잠시 후 다시 시도하면 됨.</p>
+
+      <h4 style="margin:10px 0 4px;font-size:13.5px">3. 키는 어디에 저장되나</h4>
+      <p style="margin:0 0 10px">입력한 키는 <b>사용자 브라우저에만</b> 보관됨. 서버나
+        저장소에 기록되지 않고 제3자에게 전송되지 않음. 기본값은 <b>이 탭에서만 사용</b>이며
+        탭·브라우저를 닫으면 즉시 삭제되므로 다음에 다시 입력해야 함.
+        [이 브라우저에 저장]을 고르면 직접 삭제하거나 브라우저 데이터를 지우기 전까지
+        유지되며, 이 경우에도 다른 기기·다른 브라우저에서는 다시 입력해야 함.
+        현재 상태는 입력창 아래 줄에 표시됨.</p>
+
+      <h4 style="margin:10px 0 4px;font-size:13.5px">4. 사용 순서</h4>
+      <ol style="margin:0 0 10px;padding-left:20px">
+        <li>[🔑 API 키 설정]에서 키 입력 → [🔍 연결 확인]으로 정상 여부 확인</li>
+        <li>입력창에 만들고 싶은 지표를 문장으로 설명 → [AI 해석]</li>
+        <li>해석된 산식·가칭·설명 확인. 아래 슬롯에서 분자·분모·계수를 직접 고칠 수 있음</li>
+        <li>미리보기의 평균·범위·유효 지역 수를 확인한 뒤 [📊 그래프·지도 생성]</li>
+        <li>[🔗 링크 복사]로 산식을 주소에 담아 공유(값이 아닌 산식만 담김)</li>
+      </ol>
+
+      <h4 style="margin:10px 0 4px;font-size:13.5px">5. 유의사항</h4>
+      <ul style="margin:0;padding-left:20px">
+        <li>AI 해석은 <b>초안</b>임. 분모 선택이 의도와 다를 수 있으므로 산식을 반드시 확인할 것</li>
+        <li>목록에 없는 코드를 지어내면 자동으로 제외하고 경고를 표시함</li>
+        <li>생성 결과는 모두 <b>이용자 정의(비공식)</b>로 표기되며 공식 지표가 아님</li>
+        <li>키를 넣지 않아도 수동 빌더(드래그·버튼 배치)는 그대로 사용할 수 있음</li>
+      </ul>
     </div>
   </div>
 </div>
