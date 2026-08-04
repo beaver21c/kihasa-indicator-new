@@ -220,8 +220,11 @@ function bCompare(){
 /* ---------- 결과: 추이 ---------- */
 function bTrend(){
   const bb=B.built, yrs=bb.years;
+  // 비교집단은 사이드바의 [나의 지역 · 비교 기준]을 따름(지역중심 탭과 동일 기준)
+  const myRg=$("#b-sgg").value, basis=$("#b-basis").value;
+  const grp=groupCodes(basis, myRg);
   const per=yrs.map((_,i)=>{ const a=[];
-    for(const r of sggAll()){ const v=bb.values[r.code][i]; if(v!=null) a.push(v); }
+    for(const c of grp){ const v=(bb.values[c]||[])[i]; if(v!=null) a.push(v); }
     return a.sort((x,y)=>x-y); });
   const tr=[];
   if($("#b-tr-band").checked){
@@ -231,11 +234,15 @@ function bTrend(){
       fill:"tonexty",fillcolor:"rgba(0,69,124,.13)",name:"Q1~Q3 밴드",hoverinfo:"skip"});
   }
   tr.push({type:"scatter",mode:"lines+markers",x:yrs,y:per.map(mean),
-    name:"전국 시군구 평균(단순)",line:{color:NAVY,width:2.4},marker:{size:6}});
+    name:`${basisLabel(basis)} 평균(단순)`,line:{color:REFC.avg,width:2.4},marker:{size:6}});
+  // 비교선: 기본은 나의 지역, 추가로 다른 시군구를 하나 더 겹쳐볼 수 있음
+  tr.push({type:"scatter",mode:"lines+markers",x:yrs,
+    y:yrs.map((_,i)=>(bb.values[myRg]||[])[i]),name:`◆ ${regName(myRg)}`,
+    line:{color:REFC.target,width:2.6},marker:{size:7,color:REFC.target}});
   const rc=$("#b-tr-sgg").value;
-  if(rc) tr.push({type:"scatter",mode:"lines+markers",x:yrs,
-    y:yrs.map((_,i)=>bb.values[rc][i]),name:regName(rc),
-    line:{color:RED,width:2.6},marker:{size:7,color:RED}});
+  if(rc && rc!==myRg) tr.push({type:"scatter",mode:"lines+markers",x:yrs,
+    y:yrs.map((_,i)=>(bb.values[rc]||[])[i]),name:regName(rc),
+    line:{color:"#E65100",width:2.2,dash:"dashdot"},marker:{size:6,color:"#E65100"}});
   const layout={height:344, margin:{l:56,r:16,t:8,b:96},
     font:{family:"Noto Sans KR",size:11.5},
     xaxis:{dtick:1,gridcolor:"#eef1f5"},
@@ -261,8 +268,12 @@ async function bMap(){
         pal=$("#b-m-pal").value, lblMode=$("#b-m-label").value;
   let geo; try{ geo=await getGeo(); }
   catch(e){ $("#b-msub").textContent="경계 로드 오류: "+e.message; return; }
-  const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
+  // 지도에 그릴 지역 집합도 [나의 지역 · 비교 기준]을 따름
+  const myRg=$("#b-sgg").value, basis=$("#b-basis").value;
+  const grpSet=new Set(groupCodes(basis, myRg));
+  const all=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
     short:r.sigungu, v:bb.values[r.code][yi], rs:bb.reasons[r.code][yi]}));
+  let rows=all.filter(r=>grpSet.has(r.code)); if(!rows.length) rows=all;
   const has=rows.filter(r=>r.v!=null),
         nd=rows.filter(r=>r.v==null&&r.rs!=="dz"),
         dz=rows.filter(r=>r.rs==="dz");
@@ -291,6 +302,14 @@ async function bMap(){
         ? [...nd,...dz].map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
   const lt=mapLabelTrace(geo, lblRows, lblMode, S.fs.bmap);
   if(lt) data.push(lt);
+  // 나의 지역 강조
+  const mine=rows.find(r=>r.code===myRg);
+  if(mine) data.push({type:"choropleth",geojson:geo,locations:[myRg],
+    z:[mine.v!=null?classIdx(mine.v,brk):0],zmin:-.5,zmax:cols.length-.5,
+    colorscale:mine.v!=null?cs:[[0,"#e6eaef"],[1,"#e6eaef"]],showscale:false,
+    marker:{line:{color:REFC.target,width:2.6}},
+    customdata:[[mine.name,fmt(mine.v,bb.unit)]],
+    hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
   const layout={height:600, margin:{l:0,r:0,t:6,b:34},
     font:{family:"Noto Sans KR"},
     geo:{fitbounds:"locations",projection:{type:"mercator"},visible:false,
@@ -315,7 +334,8 @@ async function bMap(){
       산출 불가 <span class="cd">(${dz.length})</span></span>`:"")+`</div>`;
   const mtd={jenks:"자연분류(Fisher–Jenks)",quantile:"등분위",equal:"등간격"}[method];
   $("#b-msub").textContent=
-    `${bb.years[yi]}년 · ${mtd} ${cols.length}계급 · 유효 ${has.length}/229`;
+    `${bb.years[yi]}년 · ◆ ${regName(myRg)} · ${basisLabel(basis)} 비교 · `+
+    `${mtd} ${cols.length}계급 · 유효 ${has.length}/${rows.length}`;
   gd.on("plotly_click",ev=>{
     const p=ev.points?.[0], v=has.find(r=>r.code===p?.location); if(!v) return;
     const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;
@@ -384,9 +404,11 @@ function initBuilder(){
   // 지역 비교(지역맞춤과 동일 구성) — 사이드바 첫 줄 컨트롤
   const bsd=$("#b-sido"), bsg=$("#b-sgg");
   fillSido(bsd); bsd.value="경기도"; fillSgg(bsg,bsd.value); bsg.value="41110";
-  bsd.onchange=()=>{ fillSgg(bsg,bsd.value); if(B.built) bCompare(); };
-  [bsg,$("#b-basis"),$("#b-c-year"),$("#b-c-val")]
-    .forEach(x=>x.onchange=()=>{ if(B.built) bCompare(); });
+  // 나의 지역·비교 기준은 비교행·추이·지도에 모두 반영됨
+  const syncAll=()=>{ if(!B.built) return; bCompare(); bTrend(); bMap(); };
+  bsd.onchange=()=>{ fillSgg(bsg,bsd.value); syncAll(); };
+  [bsg,$("#b-basis")].forEach(x=>x.onchange=syncAll);
+  [$("#b-c-year"),$("#b-c-val")].forEach(x=>x.onchange=()=>{ if(B.built) bCompare(); });
   initStepper("fs-bcmp","bcmp",
     ()=>{ if(B.built&&$("#b-c-val").checked) bCompare(); },"값 글자");
 

@@ -673,14 +673,24 @@ async function mapRender(){
   try{ [geo,sr]=await Promise.all([getGeo(), getSeries(S.mCode)]); }
   catch(e){ $("#m-title").textContent="데이터 로드 오류: "+e.message; return; }
   const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
-      short:r.sigungu, v:valAt(sr,r.code,year)}));
-  const has=rows.filter(r=>r.v!=null), miss=rows.filter(r=>r.v==null);
+      sido:r.sido, short:r.sigungu, v:valAt(sr,r.code,year)}));
+  // 나의 지역 + 비교집단 — 지역중심 탭과 동일한 기준으로 표시 범위를 정함
+  const selSgg=$("#m-sgg").value, basis=$("#m-basis").value,
+        onlySel=$("#m-only").checked, scope=$("#m-scope").value;
+  const grpSet=new Set(groupCodes(basis, selSgg));
+  let view = onlySel ? rows.filter(r=>r.code===selSgg)
+                     : rows.filter(r=>grpSet.has(r.code));
+  if(!view.length) view=rows;                       // 선택이 비면 전국으로 되돌림
+  const viewSet=new Set(view.map(r=>r.code));
+  const has=view.filter(r=>r.v!=null), miss=view.filter(r=>r.v==null);
+  // 계급 구간 산출 모집단(전국 기준이면 화면 밖 지역까지 포함해 비교 가능성 유지)
+  const brkPool=(scope==="all"?rows:view).filter(r=>r.v!=null).map(r=>r.v);
   $("#m-title").innerHTML=`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`;
   if(!has.length){
     $("#m-sub").textContent=`${year}년 · 해당 연도 시·군·구 데이터 없음`;
     Plotly.purge("m-plot"); $("#m-legend").innerHTML=""; return;
   }
-  const brk=classBreaks(has.map(r=>r.v), method, k);
+  const brk=classBreaks(brkPool, method, k);
   const cols=rampColors(brk.length, rev, pal);
   // 이산 색계급용 colorscale(z=계급 인덱스)
   const cs=cols.flatMap((c,i)=>[[i/cols.length,c],[(i+1)/cols.length,c]]);
@@ -706,6 +716,16 @@ async function mapRender(){
         ? miss.map(r=>({code:r.code, short:r.short, vTxt:"", fill:"#e6eaef"})) : [])];
   const lt=mapLabelTrace(geo, lblRows, lblMode, S.fs.map);
   if(lt) data.push(lt);
+  // 선택 시군구 강조 — 같은 칸을 굵은 테두리로 한 번 더 덧그림
+  if(selSgg && viewSet.has(selSgg)){
+    const sel=view.find(r=>r.code===selSgg);
+    data.push({type:"choropleth", geojson:geo, locations:[selSgg],
+      z:[sel.v!=null?classIdx(sel.v,brk):0], zmin:-.5, zmax:cols.length-.5,
+      colorscale:sel.v!=null?cs:[[0,"#e6eaef"],[1,"#e6eaef"]], showscale:false,
+      marker:{line:{color:REFC.target,width:2.6}},
+      customdata:[[sel.name, fmt(sel.v,sr.unit)]],
+      hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
+  }
   const layout={height:620, margin:{l:0,r:0,t:6,b:0},
     font:{family:"Noto Sans KR"},
     geo:{fitbounds:"locations", projection:{type:"mercator"}, visible:false,
@@ -725,15 +745,29 @@ async function mapRender(){
     (miss.length?`<span class="it"><span class="sw" style="background:#e6eaef"></span>
       데이터 없음 <span class="cd">(${miss.length})</span></span>`:"")+`</div>`;
   const mtd={jenks:"자연분류(Fisher–Jenks)",quantile:"등분위",equal:"등간격"}[method];
+  const scopeLab=scope==="all"?"전국 기준":"비교집단 기준";
+  const areaLab=onlySel ? `${regName(selSgg)} 단독`
+    : `${basisLabel(basis)} 비교 (시·군·구 ${view.length})`;
   $("#m-sub").textContent=
-    `${year}년 · ${mtd} ${cols.length}계급 · n=${has.length}/${rows.length}`;
+    `${year}년 · ◆ ${regName(selSgg)} · ${areaLab} · ${mtd} ${cols.length}계급(${scopeLab}) · `+
+    `n=${has.length}/${view.length}` + (view.length<rows.length?` · 전국 ${rows.length}`:"");
+  // 전국 순위는 표시 범위와 무관하게 전국 유효값 기준으로 산출함
+  const natAll=rows.filter(r=>r.v!=null).sort((a,b)=>b.v-a.v);
+  const showInfo=code=>{
+    const v=rows.find(r=>r.code===code); if(!v||v.v==null) return;
+    const rank=natAll.findIndex(r=>r.code===code)+1;
+    const inView=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===code)+1;
+    $("#m-info").innerHTML=`<b style="color:${RED}">${v.name}</b> — ${fmt(v.v,sr.unit)}
+      · 전국 ${rank}위/${natAll.length}`+
+      (view.length<rows.length&&inView>0
+        ? ` · ${basisLabel(basis)} 내 ${inView}위/${has.length}`:"")+
+      ` (내림차순)`;
+  };
   gd.on("plotly_click", ev=>{
     const p=ev.points?.[0]; if(!p||!p.location) return;     // 라벨·결측 레이어 제외
-    const v=has.find(r=>r.code===p.location); if(!v) return;
-    const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;
-    $("#m-info").innerHTML=`<b style="color:${RED}">${v.name}</b> — ${fmt(v.v,sr.unit)}
-      · 전국 ${rank}위/${has.length} (내림차순)`;
+    if(viewSet.has(p.location)) showInfo(p.location);
   });
+  showInfo(selSgg);                                  // 초기 표시는 나의 지역
 }
 function initMap(){
   fillYears($("#m-year"),S.cat.years,S.cat.years.at(-1));
@@ -742,7 +776,11 @@ function initMap(){
   ar.onchange=()=>{ S.mArea=ar.value; mapList(); };
   $("#m-q").oninput=e=>{ S.mQuery=e.target.value; mapList(); };
   fillPalette($("#m-pal"),"navy"); fillLabelSel($("#m-label"));
-  ["m-year","m-method","m-k","m-rev","m-pal","m-label"]
+  // 나의 지역 + 비교집단 — 비교집단이 지도에 그릴 지역 집합을 결정하고, 나의 지역은 강조됨
+  const msd=$("#m-sido"), msg=$("#m-sgg");
+  fillSido(msd); msd.value="경기도"; fillSgg(msg,msd.value); msg.value="41110";
+  msd.onchange=()=>{ fillSgg(msg,msd.value); mapRender(); };
+  ["m-year","m-method","m-k","m-rev","m-pal","m-label","m-sgg","m-basis","m-only","m-scope"]
     .forEach(id=>$("#"+id).onchange=mapRender);
   initStepper("fs-map","map",()=>{ if($("#m-label").value!=="none") mapRender(); },"라벨 글자");
   $("#m-save").onclick=()=>{ const gd=document.getElementById("m-plot");

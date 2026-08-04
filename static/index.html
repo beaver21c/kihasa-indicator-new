@@ -206,6 +206,21 @@
   <div class="wrap">
     <aside class="panel">
       <h3>지도 리포트 설정</h3>
+      <h3>📍 나의 지역</h3>
+      <div class="row2"><select id="m-sido"></select><select id="m-sgg"></select></div>
+      <h3>⚖️ 비교집단(표시 범위)</h3>
+      <select id="m-basis">
+        <option value="전국" selected>전국 비교</option>
+        <option value="광역">광역(시·도) 내 비교</option>
+        <option value="유형">시·군·구 유형별 비교</option>
+      </select>
+      <label style="display:block;margin-top:6px;font-size:12.5px">
+        <input type="checkbox" id="m-only"> 나의 지역만 표시</label>
+      <h3>📐 계급 기준</h3>
+      <select id="m-scope">
+        <option value="all" selected>전국 기준(지역 간 비교 가능)</option>
+        <option value="view">비교집단 기준(내부 대비 강조)</option>
+      </select>
       <h3>📁 영역</h3><select id="m-area"></select>
       <h3>🔍 지표명 검색</h3>
       <input type="text" id="m-q" placeholder="예: 노인, 자살, 예산">
