@@ -1,74 +1,97 @@
 # 지역사회보장지표(개편) 종합분석 대시보드
 
-**▶ [대시보드 바로가기 — https://beaver21c.github.io/kihasa-indicator-new/](https://beaver21c.github.io/kihasa-indicator-new/)**
+저장소는 **private**이며 서비스는 **Streamlit**으로 함(2026-08-04 전환).
+무료 플랜의 private 저장소는 GitHub Pages를 지원하지 않으므로 기존 Pages 주소
+(`beaver21c.github.io/kihasa-indicator-new`)는 더 이상 동작하지 않음.
 
-빌드 과정이 없는 순수 정적 웹앱임. 저장소에 푸시하면 GitHub Pages에서 즉시 실행됨.
-데이터는 코드와 분리된 `data/` 폴더에서 실행 시점에 로드하므로, 데이터 파일만 교체해도 화면에 반영됨.
+대시보드 본체는 빌드 과정이 없는 순수 정적 웹앱(`static/`)이며, Streamlit은 그 폴더를
+정적 서빙하고 화면에 띄우는 껍데기 역할만 함(데이터 처리를 하지 않음).
+데이터는 코드와 분리된 `static/data/`에서 실행 시점에 로드하므로, 데이터 파일만 교체해도
+화면에 반영됨.
 
 ## 폴더 구성
 
 ```
-├── index.html                     # 대시보드 진입 파일
-├── assets/
-│   ├── app.js                     # 애플리케이션 로직
-│   ├── builder.js                 # 맞춤형 지표 생성(지표 만들기 탭) — app.js 이후 로드
-│   ├── style.css                  # 스타일
-│   └── plotly.min.js              # 차트 라이브러리(내장: 외부 CDN 불필요, 내부망 대응)
-├── data/                          # ★ 데이터 전용 폴더(코드와 완전 분리)
-│   ├── catalog.json               # 지표·데이터 187건 메타(이름·단위·영역·가용연도)
-│   ├── regions.json               # 지역 246건(시도 17 + 시군구 229, 7대유형)
-│   ├── series/{코드}.json         # 코드별 시계열 187개 파일(예: B6.json)
-│   └── geo/sigungu.json           # 시군구 경계 GeoJSON(229개, 지도 탭 전용·정적)
-├── source/
+├── streamlit_app.py               # Streamlit 셸(정적앱을 iframe으로 표시)
+├── requirements.txt               # streamlit 만 필요(본체는 파이썬 의존성 없음)
+├── .streamlit/config.toml         # server.enableStaticServing = true (static/ 서빙)
+├── static/                        # ★ 웹으로 공개되는 영역은 여기뿐임
+│   ├── index.html                 # 대시보드 진입 파일
+│   ├── assets/
+│   │   ├── app.js                 # 애플리케이션 로직
+│   │   ├── builder.js             # 맞춤형 지표 생성(지표 만들기 탭)
+│   │   ├── nlq.js                 # 자연어 지표 생성(Gemini API, 본인 키)
+│   │   ├── style.css              # 스타일
+│   │   └── plotly.min.js          # 차트 라이브러리(내장: 외부 CDN 불필요)
+│   └── data/                      # 데이터 전용(코드와 완전 분리)
+│       ├── catalog.json           # 지표·데이터 187건 메타(이름·단위·영역·가용연도)
+│       ├── regions.json           # 지역 246건(시도 17 + 시군구 229, 7대유형)
+│       ├── series/{코드}.json     # 코드별 시계열 187개 파일(예: B6.json)
+│       └── geo/sigungu.json       # 시군구 경계 GeoJSON(229개, 지도 탭 전용·정적)
+├── source/                        # 웹 미공개(원본 보관용)
 │   ├── 지역사회보장지표.xlsx        # 원본 엑셀(수정·덮어쓰기 대상)
 │   └── sgg.topojson               # 원 경계(rcssp_map 저장소, 행안부 코드 체계)
-├── tools/
-│   ├── build_data.py              # 원본 엑셀 → data/ 변환기
-│   └── build_geo.py               # 원 경계 → data/geo/sigungu.json 변환기(1회성)
+├── tools/                         # 웹 미공개
+│   ├── build_data.py              # 원본 엑셀 → static/data/ 변환기
+│   └── build_geo.py               # 원 경계 → sigungu.json 변환기(1회성)
 └── .github/workflows/
-    ├── rebuild-data.yml           # source/ 갱신 시 data/ 자동 재생성
-    └── deploy-pages.yml           # 저장소 내용을 GitHub Pages에 발행
+    ├── rebuild-data.yml           # source/ 갱신 시 static/data/ 자동 재생성
+    └── deploy-pages.yml           # [비활성] Pages 발행용 보존 파일
 ```
 
-## 최초 배포
+`source/`와 `tools/`는 `static/` 밖에 있어 웹으로 접근되지 않음(원본 엑셀 비공개).
 
-1. GitHub 저장소에 이 폴더 전체를 푸시함(기존 저장소를 교체하는 경우 기존 파일을 모두
-   삭제 후 본 구성으로 완전 교체할 것 — 구버전 빌드 산출물이 남으면 혼선 발생).
-2. 저장소 Settings → Pages → Source를 **GitHub Actions**로 설정함
-   (`deploy-pages.yml`의 configure-pages 단계가 미설정 시 자동 전환도 시도함).
-3. Settings → Actions → General → Workflow permissions를 **Read and write permissions**로
-   설정함(자동 데이터 재생성 커밋에 필요).
-4. 1~2분 후 `https://<계정>.github.io/<저장소명>/` 접속.
+## 배포(Streamlit Community Cloud)
 
-배포는 `main` 브랜치 푸시마다 `deploy-pages` 워크플로가 자동 수행함. 데이터 재생성
-커밋(`rebuild-data`)도 푸시이므로 이어서 배포가 다시 실행됨. 수동 재배포가 필요하면
-Actions 탭 → deploy-pages → **Run workflow**.
+1. share.streamlit.io 에서 **New app** → 이 저장소 선택.
+   private 저장소이므로 GitHub 연동 시 private repo 접근 권한을 허용해야 목록에 나타남.
+2. Branch `main`, Main file path `streamlit_app.py` 지정 후 Deploy.
+3. 배포 후 **Settings → Sharing**에서 열람 범위를 지정할 것.
+   기본값 그대로 두면 앱 주소를 아는 사람은 누구나 접근할 수 있으므로,
+   비공개 운영이 필요하면 열람 허용 계정을 명시적으로 지정할 것.
+4. 앱 주소 접속 시 대시보드가 표시됨. 전체 화면만 쓰려면
+   `<앱주소>/app/static/index.html` 로 직접 접근해도 됨.
 
-Pages Source를 "Deploy from a branch"(main, `/ (root)`)로 두어도 동작하나, 그 경우
-`deploy-pages` 워크플로는 실패하므로 둘 중 한 방식으로 통일할 것.
+`main` 브랜치에 푸시하면 Streamlit이 변경을 감지해 앱을 자동 재시작함.
+반영이 늦으면 Streamlit 관리 화면에서 **Reboot app**.
+
+로컬 확인:
+
+```bash
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+### GitHub Pages로 되돌리려면
+
+`deploy-pages.yml`은 지우지 않고 자동 실행만 꺼 둠. 다시 쓰려면
+① 저장소를 public으로 전환 → ② Settings → Pages → Source를 **GitHub Actions**로 지정 →
+③ `deploy-pages.yml`의 `push` 트리거 주석 해제(또는 Actions 탭에서 수동 실행).
+발행 대상은 `static/` 폴더이므로 원본 엑셀은 공개되지 않음.
+단, Actions 쓰기 권한(Settings → Actions → General → Workflow permissions →
+**Read and write**)은 데이터 자동 재생성 커밋에 계속 필요함.
 
 ## 데이터 수정 반영 방법(두 경로)
 
 **경로 A — 원본 엑셀 덮어쓰기(권장).** 셀 값 수정 등 어떤 수정이든 엑셀에서 작업한 뒤,
 수정본을 `source/지역사회보장지표.xlsx` 위치에 덮어쓰기 하여 푸시함(웹에서는 해당 파일
-열람 → 휴지통 아이콘 삭제 후 업로드, 또는 git push). GitHub Actions가 자동으로 `data/`를
-재생성·커밋하고 Pages가 재배포됨. 시트 구조(레이아웃·행 순서)가 동일하면 값 변경·연도
-추가·시트 추가 모두 자동 반영됨.
+열람 → 휴지통 아이콘 삭제 후 업로드, 또는 git push). GitHub Actions가 자동으로
+`static/data/`를 재생성·커밋하고 Streamlit이 앱을 재시작함. 시트 구조(레이아웃·행 순서)가
+동일하면 값 변경·연도 추가·시트 추가 모두 자동 반영됨.
 
 **경로 B — 개별 데이터 파일 직접 수정.** 특정 지표의 값 소수만 고칠 때는
-`data/series/{코드}.json`을 직접 수정해 푸시해도 됨(연도 배열 순서에 맞는 위치의 값 교체).
-카탈로그 메타까지 바뀌는 수정(지표명·단위 등)은 경로 A를 사용할 것.
+`static/data/series/{코드}.json`을 직접 수정해 푸시해도 됨(연도 배열 순서에 맞는 위치의
+값 교체). 카탈로그 메타까지 바뀌는 수정(지표명·단위 등)은 경로 A를 사용할 것.
 
-반영 시차: Actions 실행 약 1~2분 + Pages 재배포 수십 초 + GitHub Pages CDN 캐시 최대
-10분. 즉시 확인이 필요하면 브라우저에서 강력 새로고침(Ctrl+F5) 후에도 최대 10분 이내
-반영됨(플랫폼 특성).
+반영 시차: Actions 실행 약 1~2분 + Streamlit 재시작 수십 초. 화면이 그대로면 브라우저
+강력 새로고침(Ctrl+F5), 그래도 안 되면 Streamlit 관리 화면에서 **Reboot app**.
 
 로컬에서 변환만 미리 확인하려면:
 
 ```bash
 pip install pandas openpyxl
-python tools/build_data.py "source/지역사회보장지표.xlsx" data
-python -m http.server 8000   # http://localhost:8000 접속 확인
+python tools/build_data.py "source/지역사회보장지표.xlsx" static/data
+python -m http.server 8000 --directory static   # http://localhost:8000 접속 확인
 ```
 
 ## 화면 구성

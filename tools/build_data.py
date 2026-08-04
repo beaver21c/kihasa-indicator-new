@@ -5,12 +5,12 @@
 =====================================
 원본 엑셀(시트 191개)을 웹 대시보드용 정적 데이터로 변환함.
 
-출력(data/):
+출력(static/data/):
   catalog.json        지표·데이터 187건 메타(영역, 단위, 가용연도 등)
   regions.json        지역 246건(시도 17 + 시군구 229, 7대유형 포함)
   series/{코드}.json  코드별 시계열(지역×연도). 파일 단위 덮어쓰기로 부분 갱신 가능
 
-사용법: python tools/build_data.py <원본엑셀> [출력디렉토리=data]
+사용법: python tools/build_data.py <원본엑셀> [출력디렉토리=static/data]
 의존성: pandas, openpyxl
 """
 import sys, os, re, json, unicodedata
@@ -82,7 +82,7 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__); sys.exit(1)
     src = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else "data"
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join("static", "data")
     os.makedirs(os.path.join(out, "series"), exist_ok=True)
 
     ind_meta = parse_overview(src)

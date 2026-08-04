@@ -9,7 +9,7 @@
 *.ico  binary
 
 # 대용량 생성물: 웹 표시 시 diff 접기(언어 통계에서도 제외)
-assets/plotly.min.js linguist-vendored
-data/geo/sigungu.json linguist-generated
-source/sgg.topojson   linguist-generated
-data/series/*.json    linguist-generated
+static/assets/plotly.min.js  linguist-vendored
+static/data/geo/sigungu.json linguist-generated
+static/data/series/*.json    linguist-generated
+source/sgg.topojson          linguist-generated

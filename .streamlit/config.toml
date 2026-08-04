@@ -1,0 +1,15 @@
+# Streamlit 설정
+# static/ 폴더를 정적 파일로 서빙함(대시보드 본체가 이 경로에 있음).
+# 활성화 시 static/의 파일이 <앱주소>/app/static/... 로 제공됨.
+
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1a4f8a"
+backgroundColor = "#f8fafc"
+font = "sans serif"

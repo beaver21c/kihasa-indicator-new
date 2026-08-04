@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-시군구 경계 빌더 (rcssp_map sgg.topojson → data/geo/sigungu.json)
+시군구 경계 빌더 (rcssp_map sgg.topojson → static/data/geo/sigungu.json)
 ================================================================
 원 경계(행정안전부 코드 체계, 구 단위 분리)를 지역사회보장지표의
 시군구 229개 체계(통계청 코드, 구 보유 시는 시 단위)로 변환함.

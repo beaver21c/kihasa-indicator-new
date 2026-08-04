@@ -1,6 +1,6 @@
 name: rebuild-data
-# source/의 원본 엑셀 또는 변환 스크립트가 갱신되면 data/를 재생성해 커밋함.
-# 커밋되면 GitHub Pages(브랜치 배포)가 자동으로 재배포됨.
+# source/의 원본 엑셀 또는 변환 스크립트가 갱신되면 static/data/를 재생성해 커밋함.
+# 커밋되면 Streamlit Community Cloud가 저장소 변경을 감지해 앱을 자동 재시작함.
 
 on:
   push:
@@ -29,13 +29,13 @@ jobs:
         run: |
           SRC=$(ls source/*.xlsx | head -1)
           echo "source: $SRC"
-          python tools/build_data.py "$SRC" data
+          python tools/build_data.py "$SRC" static/data
 
       - name: Commit & push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add static/data
           if git diff --cached --quiet; then
             echo "데이터 변경 없음"
           else

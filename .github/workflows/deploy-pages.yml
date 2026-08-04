@@ -1,11 +1,17 @@
 name: deploy-pages
-# 저장소 내용을 그대로 GitHub Pages에 발행함(빌드 없음).
-# Pages Source가 "GitHub Actions"인 상태에서 동작하며,
-# configure-pages 단계가 Pages 미설정 시 자동으로 활성화·전환함.
+# [비활성] 2026-08-04 저장소를 private으로 전환하면서 자동 실행을 껐음.
+# 무료 플랜의 private 저장소는 GitHub Pages를 지원하지 않아 실행해도 실패함.
+# 현재 서비스 경로는 Streamlit이며(streamlit_app.py), 이 워크플로는 보존용임.
+#
+# 다시 Pages로 배포하려면:
+#   1. 저장소를 public으로 전환
+#   2. Settings → Pages → Source를 "GitHub Actions"로 지정
+#   3. 아래 on: 블록의 push 트리거 주석을 해제(또는 Actions 탭에서 수동 실행)
+# static/ 폴더만 발행하므로 source/의 원본 엑셀은 웹에 노출되지 않음.
 
 on:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,10 +35,10 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      # 정적 파일이므로 저장소 루트를 그대로 업로드함
+      # 웹 자산은 static/ 아래에만 있음(source/·tools/는 발행하지 않음)
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: static
 
       - id: deployment
         uses: actions/deploy-pages@v4

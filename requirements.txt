@@ -1,0 +1,5 @@
+# Streamlit 배포용 의존성
+# 대시보드 본체는 순수 정적 웹앱이라 파이썬 패키지가 필요 없음.
+# streamlit은 static/ 서빙과 페이지 셸 역할만 담당함.
+# (원본 엑셀 → data 변환에 쓰이는 pandas·openpyxl은 GitHub Actions에서만 설치함)
+streamlit>=1.60
