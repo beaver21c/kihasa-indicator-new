@@ -101,9 +101,6 @@
       </select>
       <h3>📅 연도</h3><select id="f-year"></select>
       <h3>📁 영역</h3><select id="f-area"></select>
-      <label style="display:block;margin-top:8px">
-        <input type="checkbox" id="f-val"> 그래프에 값 표시</label>
-      <span id="fs-focus"></span>
       <button class="btn" id="f-save">🖼 전체 리포트 PNG 저장</button>
       <div class="hint">박스플롯은 비교집단 시·군·구 분포이며, ◆는 선택 지역, ┃는 비교집단
         단순평균임. 시·도 공식값(소계)과는 산출 방식이 다름.</div>
@@ -134,9 +131,6 @@
       <input type="text" id="c-q" placeholder="예: 어린이집, 자살, 고용">
       <h3 id="c-count">지표 선택</h3>
       <div class="listBox" id="c-list"></div>
-      <label style="display:block;margin-top:8px">
-        <input type="checkbox" id="c-val"> 그래프에 값 표시</label>
-      <span id="fs-custom"></span>
       <button class="btn ghost" id="c-clear">선택 전체 해제</button>
       <button class="btn" id="c-save">🖼 PNG 저장</button>
     </aside>
@@ -176,18 +170,23 @@
           <input type="checkbox" id="t-band" checked> Q1~Q3 밴드</label>
       </div>
 
-      <label style="display:block;margin-top:8px">
-        <input type="checkbox" id="t-nat"> 전국 평균 기준선 표시</label>
-      <label style="display:block;margin-top:6px">
-        <input type="checkbox" id="t-val"> 그래프에 값 표시</label>
-      <span id="fs-trend"></span>
-
       <h3>📅 시작 / 종료</h3>
       <div class="row2"><select id="t-y0"></select><select id="t-y1"></select></div>
 
       <h3>📈 기본 표시</h3>
       <label><input type="radio" name="tkind" value="line" checked> 꺾은선</label>
       <label style="margin-left:10px"><input type="radio" name="tkind" value="bar"> 막대</label>
+
+      <details class="opt">
+        <summary>표시 옵션 <span class="cd">기준선·값 표시</span></summary>
+        <div class="body">
+          <label style="display:block;margin-top:8px">
+            <input type="checkbox" id="t-nat"> 전국 평균 기준선 표시</label>
+          <label style="display:block;margin-top:6px">
+            <input type="checkbox" id="t-val"> 그래프에 값 표시</label>
+          <span id="fs-trend"></span>
+        </div>
+      </details>
 
       <h3>📁 영역</h3><select id="t-area"></select>
       <h3>🔍 지표명 검색</h3>
@@ -208,46 +207,59 @@
       <h3>지도 리포트 설정</h3>
       <h3>📍 나의 지역</h3>
       <div class="row2"><select id="m-sido"></select><select id="m-sgg"></select></div>
-      <h3>⚖️ 비교집단(표시 범위)</h3>
+      <h3>⚖️ 비교집단</h3>
       <select id="m-basis">
-        <option value="전국" selected>전국 비교</option>
-        <option value="광역">광역(시·도) 내 비교</option>
+        <option value="광역" selected>광역(시·도) 내 비교</option>
         <option value="유형">시·군·구 유형별 비교</option>
+        <option value="전국">전국 비교</option>
       </select>
-      <h3>🗺 표시 범위</h3><select id="m-view"></select>
-      <h3>🖼 배경</h3><select id="m-base"></select>
-      <h3>📐 계급 기준</h3>
-      <select id="m-scope">
-        <option value="all" selected>전국 기준(지역 간 비교 가능)</option>
-        <option value="view">비교집단 기준(내부 대비 강조)</option>
-      </select>
+      <h3>📅 연도</h3><select id="m-year"></select>
       <h3>📁 영역</h3><select id="m-area"></select>
       <h3>🔍 지표명 검색</h3>
       <input type="text" id="m-q" placeholder="예: 노인, 자살, 예산">
       <h3 id="m-count">지표 선택(1개)</h3>
       <div class="listBox" id="m-list"></div>
-      <h3>📅 연도</h3><select id="m-year"></select>
-      <h3>🎨 분류 방식</h3>
-      <select id="m-method">
-        <option value="jenks" selected>자연분류(Fisher–Jenks)</option>
-        <option value="quantile">등분위</option>
-        <option value="equal">등간격</option>
-      </select>
-      <div class="row2" style="margin-top:6px">
-        <select id="m-k">
-          <option value="4">4계급</option>
-          <option value="5" selected>5계급</option>
-          <option value="6">6계급</option>
-          <option value="7">7계급</option>
-        </select>
-        <select id="m-rev">
-          <option value="0" selected>높을수록 진하게</option>
-          <option value="1">낮을수록 진하게</option>
-        </select>
-      </div>
-      <h3>🎨 색상</h3><select id="m-pal"></select>
-      <h3>🏷 지도 라벨</h3><select id="m-label"></select>
-      <span id="fs-map"></span>
+
+      <details class="opt">
+        <summary>지도 표시 <span class="cd">범위·배경·라벨</span></summary>
+        <div class="body">
+          <h3>🗺 지도 범위</h3><select id="m-view"></select>
+          <h3>🖼 배경</h3><select id="m-base"></select>
+          <h3>🏷 라벨</h3><select id="m-label"></select>
+          <span id="fs-map"></span>
+        </div>
+      </details>
+
+      <details class="opt">
+        <summary>색상·계급 <span class="cd">분류 방식·계급 수</span></summary>
+        <div class="body">
+          <h3>🎨 분류 방식</h3>
+          <select id="m-method">
+            <option value="jenks" selected>자연분류(Fisher–Jenks)</option>
+            <option value="quantile">등분위</option>
+            <option value="equal">등간격</option>
+          </select>
+          <div class="row2" style="margin-top:6px">
+            <select id="m-k">
+              <option value="4">4계급</option>
+              <option value="5" selected>5계급</option>
+              <option value="6">6계급</option>
+              <option value="7">7계급</option>
+            </select>
+            <select id="m-rev">
+              <option value="0" selected>높을수록 진하게</option>
+              <option value="1">낮을수록 진하게</option>
+            </select>
+          </div>
+          <h3>🎨 색상</h3><select id="m-pal"></select>
+          <h3>📐 계급 기준</h3>
+          <select id="m-scope">
+            <option value="all" selected>전국 기준(지역 간 비교 가능)</option>
+            <option value="view">비교집단 기준(내부 대비 강조)</option>
+          </select>
+        </div>
+      </details>
+
       <button class="btn" id="m-save">🖼 PNG 저장</button>
       <div class="hint">경계: 행정안전부 행정동 경계 기반, 지표 시·군·구 체계(229개)로
         병합·재부여함. 구가 있는 시는 시 단위로 표시됨.</div>
@@ -289,9 +301,13 @@
         자동 비활성화됨.</div>
     </aside>
     <main class="content">
-      <div class="card" style="padding:14px;margin-bottom:12px">
-        <h4 style="padding-right:0">🤖 자연어로 지표 만들기
-          <span class="cd" style="font-weight:400">(Gemini API · 본인 키 사용)</span></h4>
+      <details class="fold" id="q-fold">
+        <summary>
+          <span class="ttl">🤖 자연어로 지표 만들기</span>
+          <span class="desc">문장으로 설명하면 AI가 산식(분자÷분모×계수)을 대신 짜서
+            아래 칸에 넣어 줌 — 예: "노인 천 명당 노인복지시설 수" · 본인 Gemini 키 필요</span>
+        </summary>
+        <div class="body">
         <div class="row2" style="margin-top:8px">
           <input type="text" id="q-text" placeholder="">
           <button class="btn" id="q-go" style="margin:0;flex:.28" disabled>AI 해석</button>
@@ -304,7 +320,8 @@
         <div class="hint">외부로 전송되는 것은 질의문과 지표 목록(공개 메타)뿐이며 지표 값
           데이터는 전송되지 않음. 해석 결과는 아래 슬롯에 배치되므로 수치 확인·수정 후
           생성할 것.</div>
-      </div>
+        </div>
+      </details>
 
       <div class="card" style="padding:14px">
         <h4 style="padding-right:0">맞춤형 지표 구성
@@ -349,7 +366,10 @@
             <label><input type="checkbox" id="b-tr-val"> 값 표시</label>
             <span id="fs-btrend"></span>
             <select id="b-tr-sido"></select><select id="b-tr-sgg"></select>
+            <button class="btn ghost" id="b-tr-add"
+              style="width:auto;margin:0;padding:6px 12px">+ 지역 추가</button>
           </div>
+          <div class="chips" id="b-tr-chips"></div>
           <div id="b-trend"></div>
         </div>
         <div class="card" style="padding:12px;margin-top:12px">

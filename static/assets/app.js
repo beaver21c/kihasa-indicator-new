@@ -27,11 +27,11 @@ const S={ cat:null, regions:[], cache:new Map(), tab:"home",
   tMode:"multi", tRegions:[], tRegion:null, tBasis:"광역",
   tSel:new Set(), tArea:"ALL", tQuery:"", tY0:null, tY1:null,
   tKind:"line", tBand:true, tNat:false, tVal:false,
-  fVal:false, cVal:false,
   mCode:null, mArea:"ALL", mQuery:"", mGeo:null,
   mPal:"navy", mLabel:"none",
   /* 라벨 글자 크기(pt) — 화면별로 독립 조절 */
-  fs:{ map:7, bmap:7, trend:9, focus:9, custom:9, btrend:9, bcmp:9 } };
+  /* 라벨 글자 크기(pt). 지도는 시·도 단위가 기본이라 9pt로 시작함 */
+  fs:{ map:9, bmap:9, trend:9, btrend:9, bcmp:9 } };
 const NAVY="#00457C", RED="#C8102E", GRAY="#8a94a3";
 /* 지역중심·지역맞춤 색 토큰 — 기존 kihasa-indicator(constants.js COLORS)와 동일 */
 const REFC={ target:"#c0392b", avg:"#1a4f8a", iqr:"#a8c5ff",
@@ -79,10 +79,11 @@ const lumOf=rgb=>{ const m=String(rgb).match(/\d+/g);
   return m ? .299*+m[0]+.587*+m[1]+.114*+m[2] : 255; };
 
 /* ---------- 지도 라벨(지역명·값) ---------- */
-const LABEL_OPTS=[["none","라벨 없음"],["name","지역명"],["value","값"],
-                  ["both","지역명+값"]];
+const LABEL_OPTS=[["both","지역명+값"],["name","지역명"],["value","값"],
+                  ["none","라벨 없음"]];
+/* 기본은 지역명+값 — 시·도 단위(20~30개)에서는 겹치지 않고 바로 읽힘 */
 function fillLabelSel(sel){ sel.innerHTML="";
-  LABEL_OPTS.forEach(([v,t])=>sel.add(new Option(t,v))); sel.value="none"; }
+  LABEL_OPTS.forEach(([v,t])=>sel.add(new Option(t,v))); sel.value="both"; }
 /* ---------- 라벨 글자 크기 조절기(− 값 +) ---------- */
 const FS_MIN=4, FS_MAX=20, FS_STEP=.5;
 function initStepper(id, key, onChange, cap){
@@ -129,19 +130,16 @@ function featCentroid(f){                     // 최대 링 기준 폴리곤 무
   _cenCache.set(id,best); return best;
 }
 /* ---------- 지도 표시 범위·배경 (지도 탭·지표 만들기 공용) ---------- */
-const VIEW_OPTS=[["sido","나의 시·도 전체"],["nation","전국"],
-                 ["group","비교집단만"],["only","나의 지역만"]];
+/* 지도에 그릴 범위는 두 가지뿐 — 기본은 나의 시·도, 필요하면 전국 */
+const VIEW_OPTS=[["sido","나의 시·도"],["nation","전국"]];
 const BASE_OPTS=[["none","도형만"],["osm","배경 지도(OpenStreetMap)"]];
 function fillViewSel(sel){ sel.innerHTML="";
   VIEW_OPTS.forEach(([v,t])=>sel.add(new Option(t,v))); sel.value="sido"; }
 function fillBaseSel(sel){ sel.innerHTML="";
   BASE_OPTS.forEach(([v,t])=>sel.add(new Option(t,v))); sel.value="none"; }
-/* 표시할 지역 코드 집합 — 나의 지역·비교집단·표시 범위 조합으로 결정 */
-function viewCodes(mode, myCode, basis){
+function viewCodes(mode, myCode){
   const all=sggAll();
   if(mode==="nation") return all.map(r=>r.code);
-  if(mode==="only") return [myCode];
-  if(mode==="group") return groupCodes(basis, myCode);
   const me=all.find(r=>r.code===myCode);           // 기본: 나의 시·도 전체
   return me ? all.filter(r=>r.sido===me.sido).map(r=>r.code) : all.map(r=>r.code);
 }
@@ -341,8 +339,10 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
     const it=item(sr.code);
     if(groupByArea && it && it.area_name!==lastArea){
       lastArea=it.area_name;
-      host.append(el("div","grpHead",`${it.area}. ${lastArea}`));
-      sec=el("div","grpBody"); host.append(sec);
+      // 영역 단위로 접을 수 있게 함(기본 펼침) — 76행이 한 번에 쌓이는 부담을 덜어 줌
+      const dt=el("details","grp"); dt.open=true;
+      const sm=el("summary","grpHead",`${it.area}. ${lastArea}`);
+      sec=el("div","grpBody"); dt.append(sm,sec); host.append(dt);
     }
     const box=sec||host;
     const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
@@ -443,17 +443,14 @@ function initFocus(){
       .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
     $("#f-head").innerHTML=reportHead(S.region,S.year,S.basis,`지표 ${codes.length}개`)
       +legendHTML();
-    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true,
-      S.fVal, S.fs.focus); };
+    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
   [sg,yr,bs,ar].forEach(x=>x.onchange=go);
-  $("#f-val").onchange=e=>{ S.fVal=e.target.checked; go(); };
-  initStepper("fs-focus","focus",()=>{ if(S.fVal) go(); },"값 글자");
   $("#f-save").onclick=e=>{
     const codes=S.cat.items.filter(i=>i.kind==="지표")
       .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
     saveReportPNG(codes,S.year,S.region,S.basis,
-      `지역중심_${regName(S.region)}_${S.year}.png`, e.target, S.fVal, S.fs.focus); };
+      `지역중심_${regName(S.region)}_${S.year}.png`, e.target); };
   go();
 }
 
@@ -487,7 +484,7 @@ function customRender(){
     +`<div class="selChips">${chips}</div>`+legendHTML();
   $("#c-head").querySelectorAll(".selChips .x").forEach(b=>b.onclick=()=>{
     S.cSel.delete(b.dataset.c); customList(); customRender(); });
-  renderBoxCards(host,[...S.cSel],yr,rg,bs,false,S.cVal,S.fs.custom);
+  renderBoxCards(host,[...S.cSel],yr,rg,bs,false);
 }
 function initCustom(){
   const sd=$("#c-sido"), sg=$("#c-sgg"), yr=$("#c-year"), ar=$("#c-area");
@@ -500,10 +497,8 @@ function initCustom(){
   ar.onchange=()=>{ S.cArea=ar.value; customList(); };
   $("#c-q").oninput=e=>{ S.cQuery=e.target.value; customList(); };
   $("#c-clear").onclick=()=>{ S.cSel.clear(); customList(); customRender(); };
-  $("#c-val").onchange=e=>{ S.cVal=e.target.checked; customRender(); };
-  initStepper("fs-custom","custom",()=>{ if(S.cVal) customRender(); },"값 글자");
   $("#c-save").onclick=e=>saveReportPNG([...S.cSel],+yr.value,sg.value,$("#c-basis").value,
-      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target, S.cVal, S.fs.custom);
+      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target);
   customList(); customRender();
 }
 
@@ -738,7 +733,7 @@ async function mapRender(){
   const selSgg=$("#m-sgg").value, basis=$("#m-basis").value,
         vmode=$("#m-view").value, onBase=$("#m-base").value==="osm",
         scope=$("#m-scope").value;
-  const vSet=new Set(viewCodes(vmode, selSgg, basis));
+  const vSet=new Set(viewCodes(vmode, selSgg));
   let view=rows.filter(r=>vSet.has(r.code));
   if(!view.length) view=rows;                       // 선택이 비면 전국으로 되돌림
   const viewSet=new Set(view.map(r=>r.code));
@@ -810,9 +805,8 @@ async function mapRender(){
   const scopeLab=scope==="all"?"전국 기준":"비교집단 기준";
   const vLab=(VIEW_OPTS.find(o=>o[0]===vmode)||[,""])[1];
   $("#m-sub").textContent=
-    `${year}년 · ◆ ${regName(selSgg)} · 표시 ${vLab}(시·군·구 ${view.length}) · `+
-    `${basisLabel(basis)} 비교 · ${mtd} ${cols.length}계급(${scopeLab}) · `+
-    `n=${has.length}/${view.length}` + (view.length<rows.length?` · 전국 ${rows.length}`:"");
+    `${year}년 · ◆ ${regName(selSgg)} · ${vLab} ${view.length}개 표시 · `+
+    `${basisLabel(basis)} 비교 · ${mtd} ${cols.length}계급(${scopeLab}) · n=${has.length}`;
   // 순위는 표시 범위와 무관하게 전국·비교집단 기준으로 산출함
   const natAll=rows.filter(r=>r.v!=null).sort((a,b)=>b.v-a.v);
   const grpAll=rows.filter(r=>grpSet.has(r.code)&&r.v!=null).sort((a,b)=>b.v-a.v);

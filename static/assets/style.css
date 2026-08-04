@@ -138,7 +138,12 @@ main.content{min-width:0}
 
 /* 영역 그룹 머리글 (text-sm bold #1a4f8a, bg slate-50, px-3 py-1.5, mb-1) */
 .grpHead{font-size:14px;font-weight:700;color:#1a4f8a;background:#f8fafc;
-  padding:6px 12px;border-radius:6px;margin:0 0 4px}
+  padding:6px 12px;border-radius:6px;margin:0 0 4px;
+  cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.grpHead::-webkit-details-marker{display:none}
+.grpHead::before{content:"▾";font-size:11px;transition:transform .12s}
+details.grp:not([open])>.grpHead::before{transform:rotate(-90deg)}
+details.grp:not([open])>.grpHead{margin-bottom:8px}
 .grpBody{margin-bottom:16px}
 
 /* 지표 1건 = 12칸 그리드 행 (좌 3 / 중 2 / 우 7), 하단 구분선 slate-100 */
@@ -221,6 +226,30 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
   padding:9px 11px;font-size:13px;line-height:1.8;margin-top:8px}
 .unoff{display:inline-block;background:#fdeaea;color:var(--red);font-size:11px;
   border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+/* 접이식 옵션 그룹 — 자주 안 쓰는 설정을 접어 화면이 세로로 늘어지지 않게 함 */
+details.opt{border:1px solid var(--line);border-radius:8px;margin-top:10px;background:#fff}
+details.opt>summary{cursor:pointer;list-style:none;padding:8px 10px;font-size:12.5px;
+  font-weight:700;color:var(--navy);display:flex;align-items:center;gap:6px}
+details.opt>summary::-webkit-details-marker{display:none}
+details.opt>summary::before{content:"▸";font-size:11px;transition:transform .12s}
+details.opt[open]>summary::before{transform:rotate(90deg)}
+details.opt>summary .cd{font-weight:400;color:var(--sub);font-size:11.5px}
+details.opt .body{padding:0 10px 10px}
+details.opt .body h3:first-child{margin-top:2px}
+
+/* 본문용 접이식(자연어 카드 등) — 접힌 상태에서 한 줄 설명만 보임 */
+details.fold{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  margin-bottom:12px}
+details.fold>summary{cursor:pointer;list-style:none;padding:12px 14px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"▸";color:var(--navy);font-size:12px;
+  transition:transform .12s}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+details.fold>summary .ttl{font-weight:700;font-size:13.5px}
+details.fold>summary .desc{font-size:12px;color:var(--sub)}
+details.fold .body{padding:0 14px 14px}
+
 /* 라벨 글자 크기 조절기(− 값 +) — 지도 라벨·그래프 값 라벨 공용 */
 .fsz{display:inline-flex;align-items:center;gap:4px;margin-top:6px;
   border:1px solid var(--line);border-radius:7px;padding:2px 4px;background:#fff}

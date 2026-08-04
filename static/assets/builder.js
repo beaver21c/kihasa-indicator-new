@@ -2,7 +2,8 @@
    구성: (분자 합산) ÷ (분모) × 계수 → 미리보기 → 추이·지도 → URL 공유 */
 "use strict";
 
-const B={ num:[], den:null, coef:1, name:"", unit:"", built:null };
+const B={ num:[], den:null, coef:1, name:"", unit:"", built:null, trRegions:[] };
+const B_MAXR=5;                                   // 추이에 겹쳐볼 수 있는 지역 수
 /* 계수 표기는 배수만 표시함(천 명당·백분율 등 해석 문구는 붙이지 않음 —
    같은 배수라도 분모에 따라 의미가 달라져 오해 소지가 있음) */
 const COEFS=[["×1",1],["×100",100],["×1,000",1000],
@@ -217,6 +218,18 @@ function bCompare(){
     boxLayout(stt,showVal,size), BOXCFG);
 }
 
+/* 추이 비교 지역 칩 */
+function bTrChips(){
+  const host=$("#b-tr-chips"); if(!host) return;
+  host.innerHTML="";
+  B.trRegions.forEach(c=>{
+    const ch=el("span","chip on",`${regName(c)}<span class="x">×</span>`);
+    ch.onclick=()=>{ B.trRegions=B.trRegions.filter(x=>x!==c);
+      bTrChips(); if(B.built) bTrend(); };
+    host.append(ch);
+  });
+}
+
 /* ---------- 결과: 추이 ---------- */
 function bTrend(){
   const bb=B.built, yrs=bb.years;
@@ -239,10 +252,11 @@ function bTrend(){
   tr.push({type:"scatter",mode:"lines+markers",x:yrs,
     y:yrs.map((_,i)=>(bb.values[myRg]||[])[i]),name:`◆ ${regName(myRg)}`,
     line:{color:REFC.target,width:2.6},marker:{size:7,color:REFC.target}});
-  const rc=$("#b-tr-sgg").value;
-  if(rc && rc!==myRg) tr.push({type:"scatter",mode:"lines+markers",x:yrs,
-    y:yrs.map((_,i)=>(bb.values[rc]||[])[i]),name:regName(rc),
-    line:{color:"#E65100",width:2.2,dash:"dashdot"},marker:{size:6,color:"#E65100"}});
+  // 추가 비교 지역(최대 5) — 연도별 추이 탭과 같은 방식
+  B.trRegions.filter(c=>c!==myRg).forEach((c,i)=>tr.push({type:"scatter",
+    mode:"lines+markers",x:yrs,y:yrs.map((_,j)=>(bb.values[c]||[])[j]),name:regName(c),
+    line:{color:PAL[i%PAL.length],width:2.1,dash:"dashdot"},
+    marker:{size:6,color:PAL[i%PAL.length]}}));
   const layout={height:344, margin:{l:56,r:16,t:8,b:96},
     font:{family:"Noto Sans KR",size:11.5},
     xaxis:{dtick:1,gridcolor:"#eef1f5"},
@@ -272,7 +286,7 @@ async function bMap(){
   const myRg=$("#b-sgg").value, basis=$("#b-basis").value,
         vmode=$("#b-m-view").value, onBase=$("#b-m-base").value==="osm";
   const grpSet=new Set(groupCodes(basis, myRg));
-  const vSet=new Set(viewCodes(vmode, myRg, basis));
+  const vSet=new Set(viewCodes(vmode, myRg));
   const all=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
     short:r.sigungu, v:bb.values[r.code][yi], rs:bb.reasons[r.code][yi]}));
   let rows=all.filter(r=>vSet.has(r.code)); if(!rows.length) rows=all;
@@ -425,12 +439,16 @@ function initBuilder(){
   fillViewSel($("#b-m-view")); fillBaseSel($("#b-m-base"));
   initStepper("fs-bmap","bmap",
     ()=>{ if(B.built&&$("#b-m-label").value!=="none") bMap(); },"라벨 글자");
+  // 추이 겹쳐보기용 지역 추가(최대 5) — 칩으로 표시하고 클릭 시 제거
   const sd=$("#b-tr-sido"), sg=$("#b-tr-sgg");
-  fillSido(sd); sd.add(new Option("(표시 안 함)",""),0); sd.value="";
-  sd.onchange=()=>{ if(sd.value){ fillSgg(sg,sd.value); }
-    else sg.innerHTML="<option value=''>—</option>"; B.built&&bTrend(); };
-  sg.innerHTML="<option value=''>—</option>";
-  sg.onchange=()=>B.built&&bTrend();
+  fillSido(sd); sd.value="경기도"; fillSgg(sg,sd.value);
+  sd.onchange=()=>fillSgg(sg,sd.value);
+  $("#b-tr-add").onclick=()=>{
+    const c=sg.value; if(!c||B.trRegions.includes(c)) return;
+    if(B.trRegions.length>=B_MAXR) return alert(`최대 ${B_MAXR}개 지역까지 비교 가능.`);
+    B.trRegions.push(c); bTrChips(); if(B.built) bTrend();
+  };
+  bTrChips();
   ["b-m-year","b-m-method","b-m-k","b-m-rev","b-m-pal","b-m-label",
    "b-m-view","b-m-base"]
     .forEach(id=>$("#"+id).onchange=()=>B.built&&bMap());
