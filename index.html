@@ -263,6 +263,21 @@
         자동 비활성화됨.</div>
     </aside>
     <main class="content">
+      <div class="card" style="padding:14px;margin-bottom:12px">
+        <h4 style="padding-right:0">🤖 자연어로 지표 만들기
+          <span class="cd" style="font-weight:400">(Gemini API · 본인 키 사용)</span></h4>
+        <div class="row2" style="margin-top:8px">
+          <input type="text" id="q-text" placeholder="">
+          <button class="btn" id="q-go" style="margin:0;flex:.28" disabled>AI 해석</button>
+          <button class="btn ghost" id="q-key" style="margin:0;flex:.3">🔑 API 키 설정</button>
+        </div>
+        <div class="cd" id="q-status" style="margin-top:6px"></div>
+        <div class="prevBox" id="q-result" style="display:none"></div>
+        <div class="hint">외부로 전송되는 것은 질의문과 지표 목록(공개 메타)뿐이며 지표 값
+          데이터는 전송되지 않음. 해석 결과는 아래 슬롯에 배치되므로 수치 확인·수정 후
+          생성할 것.</div>
+      </div>
+
       <div class="card" style="padding:14px">
         <h4 style="padding-right:0">맞춤형 지표 구성
           <span class="unoff">이용자 정의(비공식)</span></h4>
@@ -329,6 +344,26 @@
   </div>
 </section>
 
+<!-- API 키 모달 -->
+<div class="modalBack" id="q-modal" style="display:none">
+  <div class="modal" style="max-width:520px">
+    <div class="bar"><h4>Gemini API 키 설정</h4>
+      <button class="close" id="q-mclose">닫기</button></div>
+    <input type="password" id="q-kin" placeholder="AIza… 형식의 API 키"
+      style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;font:inherit">
+    <label style="display:block;margin:10px 0;font-size:12.5px">
+      <input type="checkbox" id="q-persist"> 이 브라우저에 저장(공용 PC에서는 권장하지 않음.
+      미체크 시 탭을 닫으면 삭제됨)</label>
+    <div class="hint">키는 Google 서버 호출에만 사용되며 본 저장소·제3자에게 전송되지 않음.
+      Google AI Studio에서 무료 키 발급 가능하며, 키 설정에서 리퍼러(웹사이트) 제한을
+      걸어두는 것을 권장함.</div>
+    <div class="row2" style="margin-top:10px">
+      <button class="btn" id="q-msave">저장</button>
+      <button class="btn ghost" id="q-mdel" style="flex:.5">키 삭제</button>
+    </div>
+  </div>
+</div>
+
 <footer>
   원자료: 보건복지부·한국보건사회연구원, 「지역사회보장지표」<br>
   본 대시보드의 평균은 시·군·구 단순평균(unweighted)으로, 시·도 공식 소계값과 산출 방식이 다름.
@@ -337,5 +372,6 @@
 
 <script src="assets/app.js"></script>
 <script src="assets/builder.js"></script>
+<script src="assets/nlq.js"></script>
 </body>
 </html>

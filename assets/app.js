@@ -776,5 +776,6 @@ async function boot(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
   initFocus(); initCustom(); initTrend(); initMap(); showTab("home");
   if(typeof initBuilder==="function") initBuilder();
+  if(typeof initNLQ==="function") initNLQ();
 }
 if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);
