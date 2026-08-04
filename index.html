@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지역사회보장지표 종합분석 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/plotly.min.js" charset="utf-8"></script>
+</head>
+<body>
+
+<header class="top">
+  <h1>📊 지역사회보장지표 종합분석 대시보드</h1>
+  <div class="sub" id="sub-line">데이터 로딩 중…</div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="home" class="on">홈</button>
+  <button data-tab="focus">지역중심</button>
+  <button data-tab="custom">지역맞춤</button>
+  <button data-tab="trend">연도별 추이</button>
+  <button data-tab="map">지도</button>
+</nav>
+
+<!-- ====================== 홈 ====================== -->
+<section class="page" id="page-home">
+  <div class="wrap" style="grid-template-columns:1fr">
+    <main class="content">
+      <h2 style="margin:4px 0 12px;color:var(--navy)">데이터 현황</h2>
+      <div class="stats" id="home-stats"></div>
+
+      <div class="feature">
+        <h2>지역중심 리포트</h2>
+        <ul>
+          <li>시·군·구 1곳 선택 → 공식 지표를 박스플롯으로 일괄 표시</li>
+          <li>영역별(돌봄·건강·교육·총괄 등) 그룹 표시, 비교 기준 3종(전국 / 광역 내 / 유형별)</li>
+          <li>연도 선택 시 전체 지표 동시 갱신, 전체 리포트 PNG 저장</li>
+        </ul>
+        <span class="go" data-go="focus">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>지역맞춤 리포트</h2>
+        <ul>
+          <li>전체 지표·구성데이터 중 최대 20개를 직접 선택해 비교</li>
+          <li>영역·지표명 검색 필터, 체크박스 다중 선택</li>
+          <li>선택 구성 그대로 PNG 저장</li>
+        </ul>
+        <span class="go" data-go="custom">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>지도 리포트</h2>
+        <ul>
+          <li>지표 1개 선택 → 시·군·구 229개 단계구분도(choropleth) 표시</li>
+          <li>분류 방식 3종(자연분류 Jenks / 등분위 / 등간격), 계급 수 4~7</li>
+          <li>지역 클릭 시 값·전국 순위 표시, PNG 저장</li>
+        </ul>
+        <span class="go" data-go="map">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>연도별 추이</h2>
+        <ul>
+          <li>연도별 추이를 지역·비교집단 기준으로 비교(기간 선택 가능)</li>
+          <li>복수 지역(최대 5) 직접 비교 / 단일 지역 vs 비교집단(Q1~Q3 밴드)</li>
+          <li>선·막대 전환, 전국 평균 기준선, 카드 확대 + 두 지표 보조축 겹쳐보기</li>
+        </ul>
+        <span class="go" data-go="trend">바로가기 →</span>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ====================== 지역중심 ====================== -->
+<section class="page" id="page-focus" style="display:none">
+  <div class="wrap">
+    <aside class="panel">
+      <h3>지역중심 리포트 설정</h3>
+      <h3>📍 시·도</h3><select id="f-sido"></select>
+      <h3>시·군·구</h3><select id="f-sgg"></select>
+      <h3>⚖️ 비교 기준</h3>
+      <select id="f-basis">
+        <option value="전국">전국 비교</option>
+        <option value="광역" selected>광역(시·도) 내 비교</option>
+        <option value="유형">시·군·구 유형별 비교</option>
+      </select>
+      <h3>📅 연도</h3><select id="f-year"></select>
+      <h3>📁 영역</h3><select id="f-area"></select>
+      <button class="btn" id="f-save">🖼 전체 리포트 PNG 저장</button>
+      <div class="hint">박스플롯은 비교집단 시·군·구 분포이며, ◆는 선택 지역, ┃는 비교집단
+        단순평균임. 시·도 공식값(소계)과는 산출 방식이 다름.</div>
+    </aside>
+    <main class="content"><div class="cards" id="f-cards"></div></main>
+  </div>
+</section>
+
+<!-- ====================== 지역맞춤 ====================== -->
+<section class="page" id="page-custom" style="display:none">
+  <div class="wrap">
+    <aside class="panel">
+      <h3>지역맞춤 리포트 설정</h3>
+      <h3>📍 시·도</h3><select id="c-sido"></select>
+      <h3>시·군·구</h3><select id="c-sgg"></select>
+      <h3>⚖️ 비교 기준</h3>
+      <select id="c-basis">
+        <option value="전국">전국 비교</option>
+        <option value="광역" selected>광역(시·도) 내 비교</option>
+        <option value="유형">시·군·구 유형별 비교</option>
+      </select>
+      <h3>📅 연도</h3><select id="c-year"></select>
+      <h3>📁 영역(시트)</h3><select id="c-area"></select>
+      <h3>🔍 지표명 검색</h3>
+      <input type="text" id="c-q" placeholder="예: 어린이집, 자살, 고용">
+      <h3 id="c-count">지표 선택</h3>
+      <div class="listBox" id="c-list"></div>
+      <button class="btn ghost" id="c-clear">선택 전체 해제</button>
+      <button class="btn" id="c-save">🖼 PNG 저장</button>
+    </aside>
+    <main class="content"><div class="cards" id="c-cards"></div></main>
+  </div>
+</section>
+
+<!-- ====================== 연도별 추이 ====================== -->
+<section class="page" id="page-trend" style="display:none">
+  <div class="wrap">
+    <aside class="panel">
+      <h3>연도별 추이 설정</h3>
+      <h3>🔀 비교 모드</h3>
+      <label><input type="radio" name="tmode" value="multi" checked> 복수 지역 직접 비교</label><br>
+      <label><input type="radio" name="tmode" value="single"> 단일 지역 vs 비교집단</label>
+
+      <div id="t-multiBox">
+        <h3 id="t-addcount">시·군·구 추가</h3>
+        <div class="row2"><select id="t-sido2"></select><select id="t-sgg2"></select></div>
+        <button class="btn ghost" id="t-add">+ 지역 추가</button>
+        <div class="chips" id="t-regions"></div>
+      </div>
+
+      <div id="t-singleBox" style="display:none">
+        <h3>📍 시·도 / 시·군·구</h3>
+        <div class="row2"><select id="t-sido"></select><select id="t-sgg"></select></div>
+        <h3>⚖️ 비교 기준</h3>
+        <select id="t-basis">
+          <option value="광역" selected>광역(시·도) 내 비교</option>
+          <option value="유형">시·군·구 유형별 비교</option>
+          <option value="전국">전국 비교</option>
+        </select>
+        <label style="display:block;margin-top:8px">
+          <input type="checkbox" id="t-band" checked> Q1~Q3 밴드</label>
+      </div>
+
+      <label style="display:block;margin-top:8px">
+        <input type="checkbox" id="t-nat"> 전국 평균 기준선 표시</label>
+
+      <h3>📅 시작 / 종료</h3>
+      <div class="row2"><select id="t-y0"></select><select id="t-y1"></select></div>
+
+      <h3>📈 기본 표시</h3>
+      <label><input type="radio" name="tkind" value="line" checked> 꺾은선</label>
+      <label style="margin-left:10px"><input type="radio" name="tkind" value="bar"> 막대</label>
+
+      <h3>📁 영역</h3><select id="t-area"></select>
+      <h3>🔍 지표명 검색</h3>
+      <input type="text" id="t-q" placeholder="예: 노인, 예산, 수급">
+      <h3 id="t-count">지표 선택</h3>
+      <div class="listBox" id="t-list"></div>
+      <div class="hint">카드의 [확대 ↗]에서 다른 지표를 보조축으로 겹쳐볼 수 있음.
+        비교집단 평균은 시·군·구 단순평균임.</div>
+    </aside>
+    <main class="content"><div class="cards" id="t-cards"></div></main>
+  </div>
+</section>
+
+<!-- ====================== 지도 ====================== -->
+<section class="page" id="page-map" style="display:none">
+  <div class="wrap">
+    <aside class="panel">
+      <h3>지도 리포트 설정</h3>
+      <h3>📁 영역</h3><select id="m-area"></select>
+      <h3>🔍 지표명 검색</h3>
+      <input type="text" id="m-q" placeholder="예: 노인, 자살, 예산">
+      <h3 id="m-count">지표 선택(1개)</h3>
+      <div class="listBox" id="m-list"></div>
+      <h3>📅 연도</h3><select id="m-year"></select>
+      <h3>🎨 분류 방식</h3>
+      <select id="m-method">
+        <option value="jenks" selected>자연분류(Fisher–Jenks)</option>
+        <option value="quantile">등분위</option>
+        <option value="equal">등간격</option>
+      </select>
+      <div class="row2" style="margin-top:6px">
+        <select id="m-k">
+          <option value="4">4계급</option>
+          <option value="5" selected>5계급</option>
+          <option value="6">6계급</option>
+          <option value="7">7계급</option>
+        </select>
+        <select id="m-rev">
+          <option value="0" selected>높을수록 진하게</option>
+          <option value="1">낮을수록 진하게</option>
+        </select>
+      </div>
+      <button class="btn" id="m-save">🖼 PNG 저장</button>
+      <div class="hint">경계: 행정안전부 행정동 경계 기반, 지표 시·군·구 체계(229개)로
+        병합·재부여함. 구가 있는 시는 시 단위로 표시됨.</div>
+    </aside>
+    <main class="content">
+      <div class="card" style="padding:12px">
+        <h4 id="m-title" style="padding-right:0">지표를 선택하면 지도가 표시된다.</h4>
+        <div class="meta" id="m-sub"></div>
+        <div id="m-plot" style="width:100%"></div>
+        <div id="m-legend"></div>
+        <div class="meta" id="m-info" style="margin:6px 0 4px"></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<footer>
+  원자료: 보건복지부·한국보건사회연구원, 「지역사회보장지표」<br>
+  본 대시보드의 평균은 시·군·구 단순평균(unweighted)으로, 시·도 공식 소계값과 산출 방식이 다름.
+  예산 관련 데이터의 시·도 행은 본청값이며 화면에는 시·군·구 값만 사용함.
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

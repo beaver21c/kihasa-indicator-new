@@ -1,0 +1,44 @@
+name: rebuild-data
+# source/의 원본 엑셀 또는 변환 스크립트가 갱신되면 data/를 재생성해 커밋함.
+# 커밋되면 GitHub Pages(브랜치 배포)가 자동으로 재배포됨.
+
+on:
+  push:
+    paths:
+      - "source/**"
+      - "tools/build_data.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install pandas openpyxl
+
+      - name: Rebuild data from source excel
+        run: |
+          SRC=$(ls source/*.xlsx | head -1)
+          echo "source: $SRC"
+          python tools/build_data.py "$SRC" data
+
+      - name: Commit & push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "데이터 변경 없음"
+          else
+            git commit -m "data: rebuild from $(ls source/*.xlsx | head -1)"
+            git push
+          fi

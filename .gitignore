@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 엑셀 임시 파일(열려 있을 때 생성됨)
+~$*.xlsx
+*.tmp
+
+# OS / 편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 로컬 확인용 산출물
+*.log

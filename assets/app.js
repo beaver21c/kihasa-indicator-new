@@ -1,0 +1,538 @@
+/* 지역사회보장지표 종합분석 대시보드 — 순수 정적 SPA (빌드 불필요)
+   데이터: data/catalog.json, data/regions.json, data/series/{코드}.json */
+"use strict";
+
+/* ---------- 공용 유틸 (node 테스트 겸용) ---------- */
+function quantile(sorted, p){                 // sorted: 오름차순 배열
+  if(!sorted.length) return null;
+  const i=(sorted.length-1)*p, lo=Math.floor(i), hi=Math.ceil(i);
+  return lo===hi ? sorted[lo] : sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);
+}
+function mean(a){ return a.length ? a.reduce((s,v)=>s+v,0)/a.length : null; }
+function fmt(v,unit){
+  if(v==null) return "—";
+  const u=unit?` ${unit}`:"";
+  const av=Math.abs(v);
+  if(av>=1e12) return (v/1e12).toLocaleString("ko-KR",{maximumFractionDigits:2})+"조"+u;
+  if(av>=1e8)  return (v/1e8 ).toLocaleString("ko-KR",{maximumFractionDigits:1})+"억"+u;
+  if(av>=1000||Number.isInteger(v)) return v.toLocaleString("ko-KR")+u;
+  return v.toLocaleString("ko-KR",{maximumFractionDigits:2})+u;
+}
+if(typeof module!=="undefined") module.exports={quantile,mean,fmt};   // node 검증용
+
+/* ---------- 상태 ---------- */
+const S={ cat:null, regions:[], cache:new Map(), tab:"home",
+  region:null, basis:"전국", year:null, area:"ALL",
+  cSel:new Set(), cArea:"ALL", cQuery:"",
+  tMode:"multi", tRegions:[], tRegion:null, tBasis:"광역",
+  tSel:new Set(), tArea:"ALL", tQuery:"", tY0:null, tY1:null,
+  tKind:"line", tBand:true, tNat:false,
+  mCode:null, mArea:"ALL", mQuery:"", mGeo:null };
+const NAVY="#00457C", RED="#C8102E", GRAY="#8a94a3";
+const PAL=["#C8102E","#00457C","#2E7D32","#7B1FA2","#E65100"];
+const PLOTCFG={displaylogo:false, responsive:true,
+  modeBarButtonsToRemove:["lasso2d","select2d","autoScale2d","zoomIn2d","zoomOut2d"],
+  toImageButtonOptions:{format:"png",scale:2}};
+const MAXC=20, MAXT=10, MAXR=5;
+
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
+
+/* ---------- 데이터 로딩 ---------- */
+async function loadJSON(u,opt){ const r=await fetch(u,opt);
+  if(!r.ok) throw new Error(u+" → HTTP "+r.status); return r.json(); }
+async function getSeries(code){
+  if(S.cache.has(code)) return S.cache.get(code);
+  const p=loadJSON(`data/series/${code}.json?v=${encodeURIComponent(S.cat.generated_at)}`);
+  S.cache.set(code,p); return p;
+}
+const item=code=>S.cat.items.find(i=>i.code===code);
+const sggAll=()=>S.regions.filter(r=>r.level==="시군구");
+const regName=c=>{const r=S.regions.find(x=>x.code===c);
+  return r ? (r.level==="시도"?r.sido:`${r.sido} ${r.sigungu}`) : c;};
+function groupCodes(basis, base){                 // 비교집단(시군구 코드 배열)
+  const all=sggAll(), b=S.regions.find(r=>r.code===base);
+  if(basis==="광역") return all.filter(r=>b&&r.sido===b.sido).map(r=>r.code);
+  if(basis==="유형") return all.filter(r=>b&&r.type7!=null&&r.type7===b.type7).map(r=>r.code);
+  return all.map(r=>r.code);
+}
+const basisLabel=b=>({전국:"전국",광역:"광역(시·도) 내",유형:"시·군·구 유형별"})[b]||b;
+function valAt(sr,code,year){ const a=sr.values[code]; if(!a) return null;
+  const j=sr.years.indexOf(year); return j<0?null:a[j]; }
+
+/* ---------- 셀렉트 구성 ---------- */
+function fillSido(sel){ sel.innerHTML="";
+  [...new Set(sggAll().map(r=>r.sido))].forEach(s=>sel.add(new Option(s,s))); }
+function fillSgg(sel,sido){ sel.innerHTML="";
+  sggAll().filter(r=>r.sido===sido).forEach(r=>sel.add(new Option(r.sigungu,r.code))); }
+function fillYears(sel,years,def){ sel.innerHTML="";
+  years.forEach(y=>sel.add(new Option(y+"년",y))); sel.value=def; }
+
+/* ---------- 박스플롯 카드 (지역중심·지역맞춤 공용) ---------- */
+function boxTraces(vals, selVal, selName){
+  const t=[{type:"box",x:vals,orientation:"h",name:"비교집단",boxpoints:false,
+    marker:{color:NAVY},line:{width:1.6},fillcolor:"rgba(0,69,124,.15)",
+    hoverinfo:"x",showlegend:false,y0:""}];
+  const m=mean(vals);
+  if(m!=null) t.push({type:"scatter",mode:"markers",x:[m],y:[""],name:"비교평균",
+    marker:{symbol:"line-ns-open",size:16,color:GRAY,line:{width:2}},
+    hovertemplate:"평균 %{x:,.2f}<extra></extra>",showlegend:false});
+  if(selVal!=null) t.push({type:"scatter",mode:"markers",x:[selVal],y:[""],name:selName,
+    marker:{symbol:"diamond",size:11,color:RED,line:{color:"#7a0a1c",width:1}},
+    hovertemplate:selName+" %{x:,.2f}<extra></extra>",showlegend:false});
+  return t;
+}
+const boxLayout=()=>({margin:{l:8,r:14,t:6,b:26},height:120,
+  xaxis:{zeroline:false,gridcolor:"#eef1f5",tickfont:{size:10.5},hoverformat:",.2f"},
+  yaxis:{visible:false},font:{family:"Noto Sans KR"},
+  paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)"});
+
+async function renderBoxCards(host, codes, year, region, basis, groupByArea){
+  host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
+  let series;
+  try{ series=await Promise.all(codes.map(getSeries)); }
+  catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
+  st.remove();
+  const grp=groupCodes(basis,region), gLab=basisLabel(basis), rName=regName(region);
+  let lastArea=null;
+  for(const sr of series){
+    const it=item(sr.code);
+    if(groupByArea && it && it.area_name!==lastArea){
+      lastArea=it.area_name;
+      host.append(el("div","groupTitle",`${it.area}. ${lastArea}`));
+    }
+    const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
+    const sv=valAt(sr,region,year);
+    const card=el("div","card");
+    card.append(el("h4",null,`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`));
+    card.append(el("div","meta",
+      `${year}년 · ${gLab} n=${vals.length}${vals.length?"":" (해당 연도 데이터 없음)"} · <b style="color:${RED}">◆ ${rName}</b>`));
+    if(sv==null) card.append(el("span","nodata","데이터 없음"));
+    const pd=el("div","plot"); card.append(pd); host.append(card);
+    Plotly.newPlot(pd, boxTraces(vals,sv,rName), boxLayout(),
+      {...PLOTCFG, toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
+        filename:`${sr.code}_${year}`}});
+  }
+  if(!series.length){ const e0=el("div",null,"표시할 지표가 없다."); e0.id="status"; host.append(e0); }
+}
+
+/* ---------- 리포트 전체 PNG 저장(카드 결합 단일 이미지) ---------- */
+async function saveReportPNG(codes, year, region, basis, fname, btn){
+  if(!codes.length) return alert("선택된 지표가 없다.");
+  btn.disabled=true; const t0=btn.textContent; btn.textContent="저장 중…";
+  try{
+    const series=await Promise.all(codes.map(getSeries));
+    const grp=groupCodes(basis,region), rName=regName(region);
+    const n=series.length, H=118, data=[], ann=[], layout={
+      width:900, height:80+n*H, margin:{l:14,r:20,t:60,b:16}, showlegend:false,
+      font:{family:"Noto Sans KR"}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",
+      grid:{rows:n,columns:1,pattern:"independent",ygap:.62},
+      title:{text:`지역사회보장지표 리포트 — ${rName} (${year}년, ${basisLabel(basis)} 비교)`,
+        font:{size:15,color:NAVY},x:.02}};
+    series.forEach((sr,i)=>{
+      const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y";
+      const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
+      const empty=!vals.length;
+      if(!empty) boxTraces(vals, valAt(sr,region,year), rName)
+        .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
+      else data.push({type:"scatter",x:[0],y:[""],mode:"markers",
+        marker:{opacity:0},hoverinfo:"skip",showlegend:false,xaxis:ax,yaxis:ay});
+      layout["xaxis"+(i?i+1:"")]={gridcolor:"#eef1f5",tickfont:{size:9},zeroline:false,
+        visible:!empty};
+      layout["yaxis"+(i?i+1:"")]={visible:false};
+      ann.push({xref:ax+" domain",yref:ay+" domain",x:0,y:1.42,showarrow:false,
+        xanchor:"left",font:{size:11.5,color:empty?"#9aa3af":"#1f2937"},
+        text:`<b>${sr.code}</b> ${sr.name}${sr.unit?` (${sr.unit})`:""}`+
+             (empty?`  <i>· ${year}년 데이터 없음</i>`:"")});
+    });
+    layout.annotations=ann;
+    const url=await Plotly.toImage({data,layout},{format:"png",width:900,
+      height:layout.height,scale:2});
+    const a=document.createElement("a"); a.href=url; a.download=fname; a.click();
+  }catch(e){ alert("저장 실패: "+e.message); }
+  btn.disabled=false; btn.textContent=t0;
+}
+
+/* ---------- 탭 1: 지역중심 리포트 ---------- */
+function initFocus(){
+  const sd=$("#f-sido"), sg=$("#f-sgg"), yr=$("#f-year"), bs=$("#f-basis"), ar=$("#f-area");
+  fillSido(sd); sd.value="경기도"; fillSgg(sg,sd.value); sg.value="41110";
+  fillYears(yr,S.cat.years,S.cat.years.at(-1));
+  ar.add(new Option("전체 영역","ALL"));
+  Object.entries(S.cat.areas).forEach(([k,v])=>{ if(k!=="Z") ar.add(new Option(`${k}. ${v}`,k)); });
+  const go=()=>{ S.region=sg.value; S.basis=bs.value; S.year=+yr.value; S.area=ar.value;
+    const codes=S.cat.items.filter(i=>i.kind==="지표")
+      .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
+    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true); };
+  sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
+  [sg,yr,bs,ar].forEach(x=>x.onchange=go);
+  $("#f-save").onclick=e=>{
+    const codes=S.cat.items.filter(i=>i.kind==="지표")
+      .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
+    saveReportPNG(codes,S.year,S.region,S.basis,
+      `지역중심_${regName(S.region)}_${S.year}.png`, e.target); };
+  go();
+}
+
+/* ---------- 탭 2: 지역맞춤 리포트 ---------- */
+function customList(){
+  const box=$("#c-list"); box.innerHTML="";
+  const q=S.cQuery.trim();
+  const rows=S.cat.items.filter(i=>(S.cArea==="ALL"||i.area===S.cArea))
+    .filter(i=>!q||i.name.includes(q)||i.code.toLowerCase().includes(q.toLowerCase()));
+  $("#c-count").textContent=`지표 선택 (${S.cSel.size}/${MAXC}) · 검색결과 ${rows.length}건`;
+  if(!rows.length){ box.append(el("div",null,"조건에 맞는 지표가 없다.")).style.padding="10px"; return; }
+  rows.forEach(i=>{
+    const lb=el("label"), ck=el("input"); ck.type="checkbox"; ck.checked=S.cSel.has(i.code);
+    ck.onchange=()=>{ if(ck.checked){ if(S.cSel.size>=MAXC){ck.checked=false;
+        return alert(`최대 ${MAXC}개까지 선택 가능.`);} S.cSel.add(i.code); }
+      else S.cSel.delete(i.code); customRender(); customList(); };
+    lb.append(ck, el("span",null,
+      `${i.name} <span class="cd">${i.code} · ${i.kind}${i.unit?` · ${i.unit}`:""}</span>`));
+    box.append(lb);
+  });
+}
+function customRender(){
+  const host=$("#c-cards");
+  if(!S.cSel.size){ host.innerHTML="";
+    const e0=el("div",null,`좌측에서 지표를 선택하면 박스플롯이 표시된다 (최대 ${MAXC}개).`);
+    e0.id="status"; host.append(e0); return; }
+  renderBoxCards(host,[...S.cSel],+$("#c-year").value,$("#c-sgg").value,$("#c-basis").value,false);
+}
+function initCustom(){
+  const sd=$("#c-sido"), sg=$("#c-sgg"), yr=$("#c-year"), ar=$("#c-area");
+  fillSido(sd); sd.value="경기도"; fillSgg(sg,sd.value); sg.value="41110";
+  fillYears(yr,S.cat.years,S.cat.years.at(-1));
+  ar.add(new Option("전체 영역(시트)","ALL"));
+  Object.entries(S.cat.areas).forEach(([k,v])=>ar.add(new Option(`${k}. ${v}`,k)));
+  sd.onchange=()=>{ fillSgg(sg,sd.value); customRender(); };
+  [sg,yr,$("#c-basis")].forEach(x=>x.onchange=customRender);
+  ar.onchange=()=>{ S.cArea=ar.value; customList(); };
+  $("#c-q").oninput=e=>{ S.cQuery=e.target.value; customList(); };
+  $("#c-clear").onclick=()=>{ S.cSel.clear(); customList(); customRender(); };
+  $("#c-save").onclick=e=>saveReportPNG([...S.cSel],+yr.value,sg.value,$("#c-basis").value,
+      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target);
+  customList(); customRender();
+}
+
+/* ---------- 탭 3: 연도별 추이 ---------- */
+function trendTraces(sr, y0, y1){
+  const yrs=sr.years.filter(y=>y>=y0&&y<=y1);
+  const pick=code=>yrs.map(y=>valAt(sr,code,y));
+  const tr=[];
+  if(S.tMode==="multi"){
+    S.tRegions.forEach((c,i)=>tr.push({type:S.tKind==="bar"?"bar":"scatter",
+      mode:"lines+markers",x:yrs,y:pick(c),name:regName(c),
+      line:{color:PAL[i%PAL.length],width:2.2},marker:{size:6,color:PAL[i%PAL.length]}}));
+  }else{
+    const grp=groupCodes(S.tBasis,S.tRegion);
+    const per=yrs.map(y=>grp.map(c=>valAt(sr,c,y)).filter(v=>v!=null).sort((a,b)=>a-b));
+    if(S.tBand){
+      tr.push({type:"scatter",x:yrs,y:per.map(a=>quantile(a,.75)),line:{width:0},
+        hoverinfo:"skip",showlegend:false});
+      tr.push({type:"scatter",x:yrs,y:per.map(a=>quantile(a,.25)),line:{width:0},
+        fill:"tonexty",fillcolor:"rgba(0,69,124,.13)",name:"Q1~Q3 밴드",
+        hoverinfo:"skip"});
+    }
+    tr.push({type:"scatter",mode:"lines",x:yrs,y:per.map(mean),
+      name:`${basisLabel(S.tBasis)} 평균(단순)`,line:{color:NAVY,width:2,dash:"dash"}});
+    tr.push({type:S.tKind==="bar"?"bar":"scatter",mode:"lines+markers",x:yrs,
+      y:pick(S.tRegion),name:regName(S.tRegion),
+      line:{color:RED,width:2.6},marker:{size:7,color:RED}});
+  }
+  if(S.tNat){
+    const all=sggAll().map(r=>r.code);
+    tr.push({type:"scatter",mode:"lines",x:yrs,
+      y:yrs.map(y=>mean(all.map(c=>valAt(sr,c,y)).filter(v=>v!=null))),
+      name:"전국 평균(단순)",line:{color:GRAY,width:1.6,dash:"dot"}});
+  }
+  return {yrs,tr};
+}
+const trendLayout=(sr,big)=>({margin:{l:52,r:big?54:16,t:8,b:30},
+  height:big?430:230, font:{family:"Noto Sans KR",size:11.5},
+  xaxis:{dtick:1,gridcolor:"#eef1f5"},
+  yaxis:{title:{text:sr.unit||"",font:{size:11}},gridcolor:"#eef1f5",zeroline:false,
+    hoverformat:",.2f"},
+  legend:{orientation:"h",y:-.16,font:{size:10.5}},
+  paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",
+  hovermode:"x unified", barmode:"group"});
+
+async function trendRender(){
+  const host=$("#t-cards"); host.innerHTML="";
+  const ok = S.tMode==="multi" ? S.tRegions.length : !!S.tRegion;
+  if(!ok){ const e0=el("div",null,
+      S.tMode==="multi"?"좌측에서 비교할 지역을 1곳 이상 추가.":"좌측에서 지역을 선택.");
+    e0.id="status"; host.append(e0); return; }
+  if(!S.tSel.size){ const e0=el("div",null,`좌측에서 지표를 선택 (최대 ${MAXT}개).`);
+    e0.id="status"; host.append(e0); return; }
+  const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
+  let series; try{ series=await Promise.all([...S.tSel].map(getSeries)); }
+  catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
+  st.remove();
+  const [y0,y1]=[S.tY0,S.tY1];
+  for(const sr of series){
+    const card=el("div","card");
+    card.append(el("h4",null,`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`));
+    card.append(el("div","meta",`${y0}~${y1} · ${
+      S.tMode==="multi"?"복수 지역 직접 비교":`단일 지역 vs ${basisLabel(S.tBasis)} 비교집단`}`));
+    const zb=el("button","zoom","확대 ↗"); zb.onclick=()=>openModal(sr.code); card.append(zb);
+    const pd=el("div","plot"); card.append(pd); host.append(card);
+    const {tr}=trendTraces(sr,y0,y1);
+    Plotly.newPlot(pd,tr,trendLayout(sr,false),
+      {...PLOTCFG,toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
+        filename:`추이_${sr.code}_${y0}-${y1}`}});
+  }
+}
+function trendChips(){
+  const host=$("#t-regions"); host.innerHTML="";
+  S.tRegions.forEach(c=>{ const ch=el("span","chip on",
+      `${regName(c)}<span class="x">×</span>`);
+    ch.onclick=()=>{ S.tRegions=S.tRegions.filter(x=>x!==c); trendChips(); trendRender(); };
+    host.append(ch); });
+  $("#t-addcount").textContent=`시·군·구 추가 (${S.tRegions.length}/${MAXR})`;
+}
+function trendList(){
+  const box=$("#t-list"); box.innerHTML="";
+  const q=S.tQuery.trim();
+  const rows=S.cat.items.filter(i=>(S.tArea==="ALL"||i.area===S.tArea))
+    .filter(i=>!q||i.name.includes(q)||i.code.toLowerCase().includes(q.toLowerCase()));
+  $("#t-count").textContent=`지표 선택 (${S.tSel.size}/${MAXT})`;
+  rows.forEach(i=>{
+    const lb=el("label"), ck=el("input"); ck.type="checkbox"; ck.checked=S.tSel.has(i.code);
+    ck.onchange=()=>{ if(ck.checked){ if(S.tSel.size>=MAXT){ ck.checked=false;
+        return alert(`최대 ${MAXT}개까지 선택 가능.`);} S.tSel.add(i.code); }
+      else S.tSel.delete(i.code); trendList(); trendRender(); };
+    lb.append(ck, el("span",null,
+      `${i.name} <span class="cd">${i.code}${i.unit?` · ${i.unit}`:""}</span>`));
+    box.append(lb);
+  });
+}
+function initTrend(){
+  const yrs=S.cat.years; S.tY0=yrs.at(-6)??yrs[0]; S.tY1=yrs.at(-1);
+  fillYears($("#t-y0"),yrs,S.tY0); fillYears($("#t-y1"),yrs,S.tY1);
+  const sd=$("#t-sido"), sg=$("#t-sgg"); fillSido(sd); sd.value="경기도";
+  fillSgg(sg,sd.value); sg.value="41110"; S.tRegion=sg.value;
+  const sd2=$("#t-sido2"), sg2=$("#t-sgg2"); fillSido(sd2); sd2.value="경기도"; fillSgg(sg2,sd2.value);
+  const ar=$("#t-area"); ar.add(new Option("전체 영역","ALL"));
+  Object.entries(S.cat.areas).forEach(([k,v])=>ar.add(new Option(`${k}. ${v}`,k)));
+  S.tSel=new Set(["B6"]); S.tRegions=["41110","41460"];   // 초기 예시: 수원·용인
+  const modeSync=()=>{ $("#t-multiBox").style.display=S.tMode==="multi"?"":"none";
+    $("#t-singleBox").style.display=S.tMode==="multi"?"none":""; };
+  document.querySelectorAll("input[name=tmode]").forEach(r=>r.onchange=()=>{
+    S.tMode=r.value; modeSync(); trendRender(); });
+  sd2.onchange=()=>fillSgg(sg2,sd2.value);
+  $("#t-add").onclick=()=>{ const c=sg2.value;
+    if(S.tRegions.includes(c)) return;
+    if(S.tRegions.length>=MAXR) return alert(`최대 ${MAXR}개 지역까지 비교 가능.`);
+    S.tRegions.push(c); trendChips(); trendRender(); };
+  sd.onchange=()=>{ fillSgg(sg,sd.value); S.tRegion=sg.value; trendRender(); };
+  sg.onchange=()=>{ S.tRegion=sg.value; trendRender(); };
+  $("#t-basis").onchange=e=>{ S.tBasis=e.target.value; trendRender(); };
+  $("#t-y0").onchange=e=>{ S.tY0=+e.target.value; if(S.tY0>S.tY1){S.tY1=S.tY0;$("#t-y1").value=S.tY1;} trendRender(); };
+  $("#t-y1").onchange=e=>{ S.tY1=+e.target.value; if(S.tY1<S.tY0){S.tY0=S.tY1;$("#t-y0").value=S.tY0;} trendRender(); };
+  document.querySelectorAll("input[name=tkind]").forEach(r=>r.onchange=()=>{
+    S.tKind=r.value; trendRender(); });
+  $("#t-band").onchange=e=>{ S.tBand=e.target.checked; trendRender(); };
+  $("#t-nat").onchange=e=>{ S.tNat=e.target.checked; trendRender(); };
+  ar.onchange=()=>{ S.tArea=ar.value; trendList(); };
+  $("#t-q").oninput=e=>{ S.tQuery=e.target.value; trendList(); };
+  modeSync(); trendChips(); trendList(); trendRender();
+}
+
+/* ---------- 확대 모달(보조축 겹쳐보기) ---------- */
+async function openModal(code){
+  const back=el("div","modalBack"), md=el("div","modal");
+  back.append(md); back.onclick=e=>{ if(e.target===back) back.remove(); };
+  const sr=await getSeries(code);
+  const bar=el("div","bar");
+  bar.append(el("h4",null,`${sr.name}${sr.unit?` (${sr.unit})`:""}`));
+  const ov=el("select"); ov.add(new Option("겹쳐보기(보조축): 없음",""));
+  S.cat.items.filter(i=>i.code!==code)
+    .forEach(i=>ov.add(new Option(`${i.code} ${i.name}`,i.code)));
+  const cb=el("button","close","닫기"); cb.onclick=()=>back.remove();
+  bar.append(ov,cb); md.append(bar);
+  const pd=el("div"); md.append(pd); document.body.append(back);
+  const draw=async()=>{
+    const {tr}=trendTraces(sr,S.tY0,S.tY1);
+    const layout=trendLayout(sr,true);
+    if(ov.value){
+      const s2=await getSeries(ov.value);
+      const yrs=s2.years.filter(y=>y>=S.tY0&&y<=S.tY1);
+      const base = S.tMode==="multi" ? (S.tRegions[0]??null) : S.tRegion;
+      tr.push({type:"scatter",mode:"lines+markers",x:yrs,
+        y:yrs.map(y=>valAt(s2,base,y)),yaxis:"y2",
+        name:`[보조축] ${s2.name} — ${regName(base)}`,
+        line:{color:"#E65100",width:2,dash:"dashdot"},marker:{size:6,color:"#E65100"}});
+      layout.yaxis2={overlaying:"y",side:"right",gridcolor:"rgba(0,0,0,0)",
+        title:{text:s2.unit||"",font:{size:11}},hoverformat:",.2f",zeroline:false};
+    }
+    Plotly.newPlot(pd,tr,layout,{...PLOTCFG,
+      toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,filename:`추이확대_${code}`}});
+  };
+  ov.onchange=draw; draw();
+}
+
+/* ---------- 탭 4: 지도(단계구분도) ---------- */
+function jenksBreaks(vals, k){                     // Fisher–Jenks 자연분류
+  const d=[...vals].sort((a,b)=>a-b), n=d.length;
+  if(n<=k) return [...new Set(d)];
+  const mat1=Array.from({length:n+1},()=>Array(k+1).fill(0));
+  const mat2=Array.from({length:n+1},()=>Array(k+1).fill(0));
+  for(let i=1;i<=k;i++){ mat1[1][i]=1; mat2[1][i]=0;
+    for(let j=2;j<=n;j++) mat2[j][i]=Infinity; }
+  for(let l=2;l<=n;l++){
+    let s1=0,s2=0,w=0;
+    for(let m=1;m<=l;m++){
+      const i3=l-m+1, val=d[i3-1];
+      s2+=val*val; s1+=val; w++;
+      const v=s2-(s1*s1)/w, i4=i3-1;
+      if(i4!==0) for(let j=2;j<=k;j++)
+        if(mat2[l][j]>=v+mat2[i4][j-1]){ mat1[l][j]=i3; mat2[l][j]=v+mat2[i4][j-1]; }
+    }
+    mat1[l][1]=1; mat2[l][1]=s2-(s1*s1)/w;
+  }
+  const brk=Array(k+1); brk[k]=d[n-1]; brk[0]=d[0];
+  let cnt=n;
+  for(let j=k;j>=2;j--){ brk[j-1]=d[mat1[cnt][j]-2]; cnt=mat1[cnt][j]-1; }
+  return brk.slice(1);                              // 상한 k개
+}
+function classBreaks(vals, method, k){
+  const d=[...vals].sort((a,b)=>a-b), n=d.length;
+  if(!n) return [];
+  if(new Set(d).size<=k) return [...new Set(d)];
+  if(method==="equal"){ const mn=d[0],mx=d[n-1],st=(mx-mn)/k;
+    return Array.from({length:k},(_,i)=>i===k-1?mx:mn+st*(i+1)); }
+  if(method==="quantile")
+    return Array.from({length:k},(_,i)=>i===k-1?d[n-1]:quantile(d,(i+1)/k));
+  return jenksBreaks(d,k);
+}
+const classIdx=(v,brk)=>{ for(let i=0;i<brk.length;i++) if(v<=brk[i]) return i;
+  return brk.length-1; };
+function seqColors(k,rev){                           // 네이비 순차 색상
+  const c0=[232,240,248], c1=[0,55,107];
+  const arr=Array.from({length:k},(_,i)=>{const t=k===1?1:i/(k-1);
+    const c=c0.map((s,j)=>Math.round(s+(c1[j]-s)*t));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;});
+  return rev?arr.reverse():arr;
+}
+async function getGeo(){
+  if(!S.mGeo) S.mGeo=loadJSON("data/geo/sigungu.json");
+  return S.mGeo;
+}
+function mapList(){
+  const box=$("#m-list"); box.innerHTML="";
+  const q=S.mQuery.trim();
+  const rows=S.cat.items.filter(i=>(S.mArea==="ALL"||i.area===S.mArea))
+    .filter(i=>!q||i.name.includes(q)||i.code.toLowerCase().includes(q.toLowerCase()));
+  rows.forEach(i=>{
+    const lb=el("label"), rd=el("input"); rd.type="radio"; rd.name="m-ind";
+    rd.checked=S.mCode===i.code;
+    rd.onchange=()=>{ S.mCode=i.code; mapRender(); };
+    lb.append(rd, el("span",null,
+      `${i.name} <span class="cd">${i.code}${i.unit?` · ${i.unit}`:""}</span>`));
+    box.append(lb);
+  });
+  if(!rows.length) box.append(el("div",null,"조건에 맞는 지표가 없다.")).style?0:0;
+}
+async function mapRender(){
+  if(!S.mCode){ return; }
+  const year=+$("#m-year").value, method=$("#m-method").value,
+        k=+$("#m-k").value, rev=$("#m-rev").value==="1";
+  $("#m-title").textContent="지도 로딩 중…"; $("#m-info").textContent="";
+  let geo,sr;
+  try{ [geo,sr]=await Promise.all([getGeo(), getSeries(S.mCode)]); }
+  catch(e){ $("#m-title").textContent="데이터 로드 오류: "+e.message; return; }
+  const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
+      v:valAt(sr,r.code,year)}));
+  const has=rows.filter(r=>r.v!=null), miss=rows.filter(r=>r.v==null);
+  $("#m-title").innerHTML=`${sr.name}${sr.unit?` <span class="meta">(${sr.unit})</span>`:""}`;
+  if(!has.length){
+    $("#m-sub").textContent=`${year}년 · 해당 연도 시·군·구 데이터 없음`;
+    Plotly.purge("m-plot"); $("#m-legend").innerHTML=""; return;
+  }
+  const brk=classBreaks(has.map(r=>r.v), method, k);
+  const cols=seqColors(brk.length, rev);
+  // 이산 색계급용 colorscale(z=계급 인덱스)
+  const cs=cols.flatMap((c,i)=>[[i/cols.length,c],[(i+1)/cols.length,c]]);
+  const data=[];
+  if(miss.length) data.push({type:"choropleth", geojson:geo,
+    locations:miss.map(r=>r.code), z:miss.map(()=>0),
+    colorscale:[[0,"#e6eaef"],[1,"#e6eaef"]], showscale:false,
+    marker:{line:{color:"#fff",width:.5}},
+    customdata:miss.map(r=>[r.name]),
+    hovertemplate:"%{customdata[0]}<br>데이터 없음<extra></extra>"});
+  data.push({type:"choropleth", geojson:geo,
+    locations:has.map(r=>r.code),
+    z:has.map(r=>classIdx(r.v,brk)), zmin:-.5, zmax:cols.length-.5,
+    colorscale:cs, showscale:false,
+    marker:{line:{color:"#fff",width:.5}},
+    customdata:has.map(r=>[r.name, fmt(r.v,sr.unit)]),
+    hovertemplate:"%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
+  const layout={height:620, margin:{l:0,r:0,t:6,b:0},
+    font:{family:"Noto Sans KR"},
+    geo:{fitbounds:"locations", projection:{type:"mercator"}, visible:false,
+         bgcolor:"rgba(0,0,0,0)"},
+    paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)"};
+  const gd=await Plotly.newPlot("m-plot", data, layout,
+    {...PLOTCFG, topojsonURL:"assets/topojson/",
+     toImageButtonOptions:{...PLOTCFG.toImageButtonOptions,
+      filename:`지도_${sr.code}_${year}`}});
+  // 범례(계급 구간·지역 수)
+  const cnt=cols.map((_,i)=>has.filter(r=>classIdx(r.v,brk)===i).length);
+  let lo=Math.min(...has.map(r=>r.v));
+  $("#m-legend").innerHTML=`<div class="mapLegend">`+cols.map((c,i)=>{
+    const hi=brk[i], lab=`${fmt(lo,"")} ~ ${fmt(hi,"")}`; lo=hi;
+    return `<span class="it"><span class="sw" style="background:${c}"></span>${lab}
+      <span class="cd">(${cnt[i]})</span></span>`;}).join("")+
+    (miss.length?`<span class="it"><span class="sw" style="background:#e6eaef"></span>
+      데이터 없음 <span class="cd">(${miss.length})</span></span>`:"")+`</div>`;
+  const mtd={jenks:"자연분류(Fisher–Jenks)",quantile:"등분위",equal:"등간격"}[method];
+  $("#m-sub").textContent=
+    `${year}년 · ${mtd} ${cols.length}계급 · n=${has.length}/${rows.length}`;
+  gd.on("plotly_click", ev=>{
+    const p=ev.points?.[0]; if(!p||p.customdata.length<2) return;
+    const v=has.find(r=>r.code===p.location);
+    const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;
+    $("#m-info").innerHTML=`<b style="color:${RED}">${v.name}</b> — ${fmt(v.v,sr.unit)}
+      · 전국 ${rank}위/${has.length} (내림차순)`;
+  });
+}
+function initMap(){
+  fillYears($("#m-year"),S.cat.years,S.cat.years.at(-1));
+  const ar=$("#m-area"); ar.add(new Option("전체 영역","ALL"));
+  Object.entries(S.cat.areas).forEach(([kk,v])=>ar.add(new Option(`${kk}. ${v}`,kk)));
+  ar.onchange=()=>{ S.mArea=ar.value; mapList(); };
+  $("#m-q").oninput=e=>{ S.mQuery=e.target.value; mapList(); };
+  ["m-year","m-method","m-k","m-rev"].forEach(id=>$("#"+id).onchange=mapRender);
+  $("#m-save").onclick=()=>{ const gd=document.getElementById("m-plot");
+    if(gd&&gd.data) Plotly.downloadImage(gd,{format:"png",scale:2,
+      filename:`지도_${S.mCode}_${$("#m-year").value}`}); };
+  S.mCode="B6"; mapList(); mapRender();      // 초기: 노인인구비율
+}
+
+/* ---------- 탭 전환·초기화 ---------- */
+function showTab(t){ S.tab=t;
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  document.querySelectorAll("section.page").forEach(p=>p.style.display=p.id==="page-"+t?"":"none");
+  window.scrollTo(0,0);
+}
+async function boot(){
+  try{
+    S.cat=await loadJSON("data/catalog.json",{cache:"no-cache"});
+    S.regions=await loadJSON(`data/regions.json?v=${encodeURIComponent(S.cat.generated_at)}`);
+  }catch(e){ $("#home-stats").innerHTML=
+    `<div class="stat"><div class="lab">데이터 로드 오류: ${e.message}<br>data/ 폴더 존재 여부 확인 필요</div></div>`;
+    return; }
+  const yrs=S.cat.years;
+  $("#home-stats").innerHTML=`
+    <div class="stat"><div class="num">${S.cat.n_indicators}</div><div class="lab">핵심 지표(지역중심)</div></div>
+    <div class="stat"><div class="num">${S.cat.n_datasets}</div><div class="lab">전체 지표(지역맞춤)</div></div>
+    <div class="stat"><div class="num">${S.cat.n_sigungu}</div><div class="lab">분석 대상 시·군·구</div></div>
+    <div class="stat"><div class="num">${yrs[0]}~${yrs.at(-1)}</div><div class="lab">수록 연도</div></div>`;
+  $("#sub-line").textContent=
+    `${yrs.at(-1)}년도 지역사회보장지표 · 출처: 한국보건사회연구원(KIHASA) · 데이터 기준 ${S.cat.generated_at.slice(0,10)}`;
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
+  initFocus(); initCustom(); initTrend(); initMap(); showTab("home");
+}
+if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);
