@@ -1,4 +1,6 @@
-# 지역사회보장지표 종합분석 대시보드
+# 지역사회보장지표(개편) 종합분석 대시보드
+
+**▶ [대시보드 바로가기 — https://beaver21c.github.io/kihasa-indicator-new/](https://beaver21c.github.io/kihasa-indicator-new/)**
 
 빌드 과정이 없는 순수 정적 웹앱임. 저장소에 푸시하면 GitHub Pages에서 즉시 실행됨.
 데이터는 코드와 분리된 `data/` 폴더에서 실행 시점에 로드하므로, 데이터 파일만 교체해도 화면에 반영됨.

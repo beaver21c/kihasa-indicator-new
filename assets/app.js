@@ -1,4 +1,4 @@
-/* 지역사회보장지표 종합분석 대시보드 — 순수 정적 SPA (빌드 불필요)
+/* 지역사회보장지표(개편) 종합분석 대시보드 — 순수 정적 SPA (빌드 불필요)
    데이터: data/catalog.json, data/regions.json, data/series/{코드}.json */
 "use strict";
 
