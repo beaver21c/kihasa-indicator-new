@@ -1,4 +1,6 @@
-# 지역사회보장지표 종합분석 대시보드
+# 지역사회보장지표(개편) 종합분석 대시보드
+
+**▶ [대시보드 바로가기 — https://beaver21c.github.io/kihasa-indicator-new/](https://beaver21c.github.io/kihasa-indicator-new/)**
 
 빌드 과정이 없는 순수 정적 웹앱임. 저장소에 푸시하면 GitHub Pages에서 즉시 실행됨.
 데이터는 코드와 분리된 `data/` 폴더에서 실행 시점에 로드하므로, 데이터 파일만 교체해도 화면에 반영됨.
@@ -9,6 +11,7 @@
 ├── index.html                     # 대시보드 진입 파일
 ├── assets/
 │   ├── app.js                     # 애플리케이션 로직
+│   ├── builder.js                 # 맞춤형 지표 생성(지표 만들기 탭) — app.js 이후 로드
 │   ├── style.css                  # 스타일
 │   └── plotly.min.js              # 차트 라이브러리(내장: 외부 CDN 불필요, 내부망 대응)
 ├── data/                          # ★ 데이터 전용 폴더(코드와 완전 분리)
@@ -22,20 +25,27 @@
 ├── tools/
 │   ├── build_data.py              # 원본 엑셀 → data/ 변환기
 │   └── build_geo.py               # 원 경계 → data/geo/sigungu.json 변환기(1회성)
-└── .github/workflows/rebuild-data.yml  # source/ 갱신 시 data/ 자동 재생성
+└── .github/workflows/
+    ├── rebuild-data.yml           # source/ 갱신 시 data/ 자동 재생성
+    └── deploy-pages.yml           # 저장소 내용을 GitHub Pages에 발행
 ```
 
 ## 최초 배포
 
 1. GitHub 저장소에 이 폴더 전체를 푸시함(기존 저장소를 교체하는 경우 기존 파일을 모두
    삭제 후 본 구성으로 완전 교체할 것 — 구버전 빌드 산출물이 남으면 혼선 발생).
-2. 저장소 Settings → Pages → Source를 **Deploy from a branch**(main, `/ (root)`)로 설정함.
+2. 저장소 Settings → Pages → Source를 **GitHub Actions**로 설정함
+   (`deploy-pages.yml`의 configure-pages 단계가 미설정 시 자동 전환도 시도함).
 3. Settings → Actions → General → Workflow permissions를 **Read and write permissions**로
    설정함(자동 데이터 재생성 커밋에 필요).
 4. 1~2분 후 `https://<계정>.github.io/<저장소명>/` 접속.
 
-Pages Source가 "GitHub Actions"로 설정된 저장소라면 위 1안(브랜치 배포)으로 변경하는 것이
-가장 간단함.
+배포는 `main` 브랜치 푸시마다 `deploy-pages` 워크플로가 자동 수행함. 데이터 재생성
+커밋(`rebuild-data`)도 푸시이므로 이어서 배포가 다시 실행됨. 수동 재배포가 필요하면
+Actions 탭 → deploy-pages → **Run workflow**.
+
+Pages Source를 "Deploy from a branch"(main, `/ (root)`)로 두어도 동작하나, 그 경우
+`deploy-pages` 워크플로는 실패하므로 둘 중 한 방식으로 통일할 것.
 
 ## 데이터 수정 반영 방법(두 경로)
 
