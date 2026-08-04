@@ -100,3 +100,37 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
 .mapLegend{display:flex;flex-wrap:wrap;gap:10px 16px;padding:8px 2px 4px;font-size:12px}
 .mapLegend .it{display:flex;align-items:center;gap:6px}
 .mapLegend .sw{width:16px;height:12px;border:1px solid #c9d2dc;border-radius:2px}
+
+/* ---- 맞춤형 지표 생성 ---- */
+.slotRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.slotRow .op{font-size:20px;font-weight:700;color:var(--navy)}
+.slot{flex:1;min-width:220px;min-height:46px;border:2px dashed var(--line);
+  border-radius:9px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;background:#fbfcfe}
+.slot.over{border-color:var(--navy);background:#eef4fa}
+.slot .ph{color:#9aa3af;font-size:12px}
+.vchip{background:var(--navy);color:#fff;border-radius:14px;padding:3px 10px;
+  font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.vchip .x{cursor:pointer;font-weight:700;opacity:.85}
+.yb{display:inline-block;font-size:10.5px;border-radius:9px;padding:0 7px;margin-top:2px}
+.yb-full{background:#e6f2e8;color:#2E7D32}
+.yb-part{background:#fff3e0;color:#B45309}
+.yb-one{background:#fdeaea;color:var(--red)}
+.yb-off{background:#eceff3;color:#9aa3af}
+.boff{opacity:.5}
+.boff span{cursor:default}
+.badd{margin-left:auto;display:flex;gap:4px;flex:none}
+.badd button{border:1px solid var(--line);background:#fff;border-radius:6px;
+  font-size:11px;padding:2px 7px;cursor:pointer;color:var(--navy)}
+.badd button:disabled{opacity:.4;cursor:default}
+.warnBox{display:none;background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;
+  padding:8px 10px;font-size:12.5px;margin-top:8px;line-height:1.6}
+.warnBox button{border:1px solid #B45309;background:#fff;color:#B45309;border-radius:6px;
+  padding:1px 8px;font-size:12px;cursor:pointer;margin-left:4px}
+.prevBox{background:#f4f7fb;border:1px solid var(--line);border-radius:8px;
+  padding:9px 11px;font-size:13px;line-height:1.8;margin-top:8px}
+.unoff{display:inline-block;background:#fdeaea;color:var(--red);font-size:11px;
+  border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.bmini{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}
+.bmini select{padding:5px 7px;border:1px solid var(--line);border-radius:7px;font:inherit}
+.bmini label{font-size:12.5px}

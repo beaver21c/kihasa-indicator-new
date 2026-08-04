@@ -1,0 +1,38 @@
+name: deploy-pages
+# 저장소 내용을 그대로 GitHub Pages에 발행함(빌드 없음).
+# Pages Source가 "GitHub Actions"인 상태에서 동작하며,
+# configure-pages 단계가 Pages 미설정 시 자동으로 활성화·전환함.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포는 중간 취소하지 않음(마지막 커밋이 최종 반영되도록 순차 실행)
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      # 정적 파일이므로 저장소 루트를 그대로 업로드함
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

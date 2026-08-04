@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>지역사회보장지표(개편) 종합분석 대시보드</title>
+<title>지역사회보장지표 종합분석 대시보드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <body>
 
 <header class="top">
-  <h1>📊 지역사회보장지표(개편) 종합분석 대시보드</h1>
+  <h1>📊 지역사회보장지표 종합분석 대시보드</h1>
   <div class="sub" id="sub-line">데이터 로딩 중…</div>
 </header>
 
@@ -23,6 +23,7 @@
   <button data-tab="custom">지역맞춤</button>
   <button data-tab="trend">연도별 추이</button>
   <button data-tab="map">지도</button>
+  <button data-tab="build">지표 만들기</button>
 </nav>
 
 <!-- ====================== 홈 ====================== -->
@@ -60,6 +61,16 @@
           <li>지역 클릭 시 값·전국 순위 표시, PNG 저장</li>
         </ul>
         <span class="go" data-go="map">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>맞춤형 지표 생성</h2>
+        <ul>
+          <li>데이터를 분자(합산 가능)·분모 칸에 드래그해 나만의 지표 구성</li>
+          <li>배치할 때마다 평균·범위·유효 지역 수·가용 연도를 실시간 확인</li>
+          <li>완성된 지표의 연도별 추이 그래프와 단계구분도 생성, URL 공유</li>
+        </ul>
+        <span class="go" data-go="build">바로가기 →</span>
       </div>
 
       <div class="feature">
@@ -220,6 +231,81 @@
   </div>
 </section>
 
+<!-- ====================== 지표 만들기 ====================== -->
+<section class="page" id="page-build" style="display:none">
+  <div class="wrap">
+    <aside class="panel">
+      <h3>변수 목록 (지표·구성데이터)</h3>
+      <h3>📁 영역</h3><select id="b-area"></select>
+      <h3>🔍 검색</h3>
+      <input type="text" id="b-q" placeholder="예: 어린이집, 예산, 인구">
+      <div class="listBox" id="b-list" style="max-height:520px"></div>
+      <div class="hint">항목을 오른쪽 칸에 드래그하거나 [분자+]·[분모] 버튼으로 배치.
+        배지는 시·군·구 데이터 가용 연도이며, 선택과 공통 연도가 없는 항목은
+        자동 비활성화됨.</div>
+    </aside>
+    <main class="content">
+      <div class="card" style="padding:14px">
+        <h4 style="padding-right:0">맞춤형 지표 구성
+          <span class="unoff">이용자 정의(비공식)</span></h4>
+        <div class="slotRow">
+          <div class="slot" id="b-num"></div>
+          <span class="op">÷</span>
+          <div class="slot" id="b-den" style="flex:.7"></div>
+          <span class="op">×</span>
+          <select id="b-coef" style="min-width:150px"></select>
+        </div>
+        <div class="row2">
+          <input type="text" id="b-name" placeholder="지표명(비우면 자동 생성)">
+          <input type="text" id="b-unit" placeholder="단위(예: %, 개소, 천 원)" style="flex:.4">
+        </div>
+        <div class="prevBox" id="b-prev"></div>
+        <div class="warnBox" id="b-warn"></div>
+        <div class="row2">
+          <button class="btn" id="b-go" disabled>📊 그래프·지도 생성</button>
+          <button class="btn ghost" id="b-share">🔗 링크 복사</button>
+          <button class="btn ghost" id="b-reset" style="flex:.4">초기화</button>
+        </div>
+      </div>
+
+      <div id="b-results" style="display:none">
+        <div class="card" style="padding:12px;margin-top:12px">
+          <h4 id="b-rtitle" style="padding-right:0"></h4>
+          <div class="bmini">
+            <label><input type="checkbox" id="b-tr-band" checked> Q1~Q3 밴드</label>
+            <select id="b-tr-sido"></select><select id="b-tr-sgg"></select>
+          </div>
+          <div id="b-trend"></div>
+        </div>
+        <div class="card" style="padding:12px;margin-top:12px">
+          <h4 style="padding-right:0">지도</h4>
+          <div class="bmini">
+            <select id="b-m-year"></select>
+            <select id="b-m-method">
+              <option value="jenks" selected>자연분류(Fisher–Jenks)</option>
+              <option value="quantile">등분위</option>
+              <option value="equal">등간격</option>
+            </select>
+            <select id="b-m-k">
+              <option value="4">4계급</option><option value="5" selected>5계급</option>
+              <option value="6">6계급</option><option value="7">7계급</option>
+            </select>
+            <select id="b-m-rev">
+              <option value="0" selected>높을수록 진하게</option>
+              <option value="1">낮을수록 진하게</option>
+            </select>
+            <button class="btn ghost" id="b-msave" style="width:auto;margin:0;padding:6px 12px">🖼 PNG</button>
+          </div>
+          <div class="meta" id="b-msub"></div>
+          <div id="b-mplot"></div>
+          <div id="b-mlegend"></div>
+          <div class="meta" id="b-minfo" style="margin-top:4px"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
 <footer>
   원자료: 보건복지부·한국보건사회연구원, 「지역사회보장지표」<br>
   본 대시보드의 평균은 시·군·구 단순평균(unweighted)으로, 시·도 공식 소계값과 산출 방식이 다름.
@@ -227,5 +313,6 @@
 </footer>
 
 <script src="assets/app.js"></script>
+<script src="assets/builder.js"></script>
 </body>
 </html>

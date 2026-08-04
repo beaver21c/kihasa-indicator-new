@@ -1,4 +1,4 @@
-/* 지역사회보장지표(개편) 종합분석 대시보드 — 순수 정적 SPA (빌드 불필요)
+/* 지역사회보장지표 종합분석 대시보드 — 순수 정적 SPA (빌드 불필요)
    데이터: data/catalog.json, data/regions.json, data/series/{코드}.json */
 "use strict";
 
@@ -534,5 +534,6 @@ async function boot(){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
   initFocus(); initCustom(); initTrend(); initMap(); showTab("home");
+  if(typeof initBuilder==="function") initBuilder();
 }
 if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);
