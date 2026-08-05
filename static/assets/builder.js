@@ -418,6 +418,75 @@ function initBuilder(){
       const c=e.dataTransfer.getData("text/plain"); if(item(c)) place(c,slot); };
   });
   $("#b-go").onclick=bGo; $("#b-share").onclick=shareURL;
+  // 결과 3종의 엑셀 내려받기 — 화면에 그린 구성 그대로를 시트로 옮김
+  const dl=(id,fn)=>{ const b=$("#"+id); if(!b) return;
+    b.onclick=()=>{ if(!B.built) return; b.disabled=true; const t=b.textContent;
+      b.textContent="저장 중…";
+      Promise.resolve().then(fn).catch(e=>alert("저장 실패: "+e.message))
+        .finally(()=>{ b.disabled=false; b.textContent=t; }); }; };
+  dl("b-cmp-dl", ()=>{
+    const bb=B.built, yi=Math.min(+$("#b-c-year").value||0, bb.years.length-1);
+    const year=bb.years[yi], rg=$("#b-sgg").value, basis=$("#b-basis").value;
+    const grp=groupCodes(basis,rg);
+    const vals=grp.map(c=>(bb.values[c]||[])[yi]).filter(v=>v!=null).sort((a,b)=>a-b);
+    const s=boxStats(vals), sv=(bb.values[rg]||[])[yi];
+    return exportBuilt("cmp",{prefix:"지역비교",
+      info:[["기준 연도",year],["선택 지역",`${rg} ${regName(rg)}`],
+            ["비교 기준",basisLabel(basis)],["비교집단 규모(n)",s?s.n:0],
+            ["선택 지역 값",sv==null?"(결측)":sv]],
+      sheets:[
+        {name:"비교집단_통계",rows:[["구분","값"],["기준 연도",year],
+          ["비교 기준",basisLabel(basis)],["대상 지역 수(n)",s?s.n:0],
+          ["최솟값(Min)",s?s.min:""],["1사분위(Q1)",s?s.q1:""],["평균",s?s.avg:""],
+          ["3사분위(Q3)",s?s.q3:""],["최댓값(Max)",s?s.max:""],
+          ["선택 지역 값",sv==null?"(결측)":sv]]},
+        {name:"비교집단_지역값",rows:[["지역코드","지역명",`${year}년 값`,"비고"],
+          ...grp.map(c=>[c,regName(c),((bb.values[c]||[])[yi])??"",
+            c===rg?"◆ 선택 지역":""])]}]});
+  });
+  dl("b-tr-dl", ()=>{
+    const bb=B.built, rg=$("#b-sgg").value, basis=$("#b-basis").value;
+    const grp=groupCodes(basis,rg);
+    const picked=[rg,...B.trRegions.filter(c=>c!==rg)];
+    return exportBuilt("trend",{prefix:"추이",
+      info:[["기준 지역",`${rg} ${regName(rg)}`],["비교 기준",basisLabel(basis)],
+            ["겹쳐본 지역",picked.map(c=>regName(c)).join(" / ")],
+            ["Q1~Q3 밴드",$("#b-tr-band").checked?"표시":"미표시"]],
+      sheets:[
+        {name:"선택지역_추이",rows:[["지역코드","지역명",...bb.years.map(y=>`${y}년`)],
+          ...picked.map(c=>[c,regName(c),
+            ...bb.years.map((_,i)=>((bb.values[c]||[])[i])??"")])]},
+        {name:"비교집단_연도별통계",
+         rows:[["연도","대상 지역 수(n)","최솟값","Q1","평균","Q3","최댓값"],
+          ...bb.years.map((y,i)=>{
+            const a=grp.map(c=>(bb.values[c]||[])[i]).filter(v=>v!=null).sort((x,z)=>x-z);
+            const s=boxStats(a);
+            return s?[y,s.n,s.min,s.q1,s.avg,s.q3,s.max]:[y,0,"","","","",""];})]}]});
+  });
+  dl("b-map-dl", ()=>{
+    const bb=B.built, yi=+$("#b-m-year").value, year=bb.years[yi];
+    const rg=$("#b-sgg").value, basis=$("#b-basis").value;
+    const vmode=$("#b-m-view").value, method=$("#b-m-method").value;
+    const vSet=new Set(viewCodes(vmode, rg));
+    const rows=sggAll().filter(r=>vSet.has(r.code))
+      .map(r=>({code:r.code,name:`${r.sido} ${r.sigungu}`,
+                v:(bb.values[r.code]||[])[yi], rs:(bb.reasons[r.code]||[])[yi]}));
+    const has=rows.filter(r=>r.v!=null);
+    const brk=has.length?classBreaks(has.map(r=>r.v),method,+$("#b-m-k").value):[];
+    const mtd={jenks:"자연분류(Fisher–Jenks)",quantile:"등분위",equal:"등간격"}[method];
+    return exportBuilt("map",{prefix:"지도",
+      info:[["기준 연도",year],["나의 지역",`${rg} ${regName(rg)}`],
+            ["지도 범위",(VIEW_OPTS.find(o=>o[0]===vmode)||[,""])[1]],
+            ["표시 지역 수",rows.length],["분류 방식",mtd],
+            ["계급 수",$("#b-m-k").value]],
+      sheets:[
+        {name:"지도_표시값",rows:[["지역코드","지역명",`${year}년 값`,"계급","비고"],
+          ...rows.map(r=>[r.code,r.name,r.v??"",
+            r.v==null?(r.rs==="dz"?"(분모 0)":"(값 없음)"):classIdx(r.v,brk)+1,
+            r.code===rg?"◆ 나의 지역":""])]},
+        {name:"계급구간",rows:[["계급","상한값","해당 지역 수"],
+          ...brk.map((b,i)=>[i+1,b,has.filter(r=>classIdx(r.v,brk)===i).length])]}]});
+  });
   $("#b-reset").onclick=()=>{ B.num=[]; B.den=null;
     $("#b-name").value=""; $("#b-unit").value=""; $("#b-coef").value="1"; refresh(); };
   // 지역 비교(지역맞춤과 동일 구성) — 사이드바 첫 줄 컨트롤

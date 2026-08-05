@@ -94,6 +94,11 @@
   <div class="wrap">
     <aside class="panel">
       <h3>지역별 지표 현황 설정</h3>
+      <h3>📋 지표 구성</h3>
+      <div class="seg" id="f-set" data-value="key">
+        <button type="button" data-v="key" class="on">핵심지표 22</button>
+        <button type="button" data-v="all">전체지표 76</button>
+      </div>
       <h3>📍 시·도</h3><select id="f-sido"></select>
       <h3>시·군·구</h3><select id="f-sgg"></select>
       <h3>⚖️ 비교 기준</h3>
@@ -101,11 +106,6 @@
         <option value="전국">전국 비교</option>
         <option value="광역" selected>광역(시·도) 내 비교</option>
         <option value="유형">시·군·구 유형별 비교</option>
-      </select>
-      <h3>📋 지표 구성</h3>
-      <select id="f-set">
-        <option value="key" selected>핵심지표 22개 (최신 연도)</option>
-        <option value="all">전체지표 76개</option>
       </select>
       <div id="f-allopts" style="display:none">
         <h3>📅 연도</h3><select id="f-year"></select>
@@ -277,6 +277,7 @@
     <main class="content">
       <div class="card" style="padding:12px">
         <h4 id="m-title" style="padding-right:0">지표를 선택하면 지도가 표시된다.</h4>
+        <button class="dlCard" id="m-dl" style="top:12px">⤓ data저장</button>
         <div class="meta" id="m-sub"></div>
         <div id="m-plot" style="width:100%"></div>
         <div id="m-legend"></div>
@@ -360,6 +361,7 @@
         <div class="card" style="padding:12px;margin-top:12px">
           <h4 style="padding-right:0">지역 비교
             <span class="unoff">이용자 정의(비공식)</span></h4>
+          <button class="dlCard" id="b-cmp-dl">⤓ data저장</button>
           <div class="bmini">
             <select id="b-c-year"></select>
             <label><input type="checkbox" id="b-c-val"> 값 표시</label>
@@ -371,6 +373,7 @@
 
         <div class="card" style="padding:12px;margin-top:12px">
           <h4 id="b-rtitle" style="padding-right:0"></h4>
+          <button class="dlCard" id="b-tr-dl">⤓ data저장</button>
           <div class="bmini">
             <label><input type="checkbox" id="b-tr-band" checked> Q1~Q3 밴드</label>
             <label><input type="checkbox" id="b-tr-val"> 값 표시</label>
@@ -384,6 +387,7 @@
         </div>
         <div class="card" style="padding:12px;margin-top:12px">
           <h4 style="padding-right:0">지도</h4>
+          <button class="dlCard" id="b-map-dl">⤓ data저장</button>
           <div class="bmini">
             <select id="b-m-year"></select>
             <select id="b-m-method">
@@ -508,7 +512,9 @@
   예산 관련 데이터의 시·도 행은 본청값이며 화면에는 시·군·구 값만 사용함.
 </footer>
 
+<script src="assets/xlsx.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/export.js"></script>
 <script src="assets/builder.js"></script>
 <script src="assets/nlq.js"></script>
 </body>

@@ -156,6 +156,17 @@ details.grp:not([open])>.grpHead{margin-bottom:8px}
 .indRow .nm{font-weight:600;color:#1e293b;font-size:14px;line-height:1.375}
 .indRow .un{font-size:12px;color:#94a3b8;margin-top:2px}
 .indRow .un .yr{color:#475569;background:#f1f5f9;border-radius:4px;padding:0 5px}
+/* 행별 엑셀 내려받기 버튼(지표명 아래) */
+.dlBtn{margin-top:5px;padding:2px 8px;font:inherit;font-size:11px;cursor:pointer;
+  border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#1a4f8a}
+.dlBtn:hover{background:#eef3f8}
+.dlBtn:disabled{opacity:.5;cursor:default}
+/* 카드 제목 우측 하단 내려받기 버튼(추이·지도) */
+.dlCard{position:absolute;right:12px;top:34px;padding:3px 10px;font:inherit;
+  font-size:11.5px;cursor:pointer;border:1px solid #cbd5e1;border-radius:6px;
+  background:#fff;color:#1a4f8a;z-index:2}
+.dlCard:hover{background:#eef3f8}
+.dlCard:disabled{opacity:.5;cursor:default}
 .indRow .un .dim{color:#cbd5e1}
 .indRow .c-vl{text-align:right}
 .indRow .big{font-weight:700;color:#b91c1c;font-size:18px;line-height:1}
@@ -228,6 +239,22 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
   padding:9px 11px;font-size:13px;line-height:1.8;margin-top:8px}
 .unoff{display:inline-block;background:#fdeaea;color:var(--red);font-size:11px;
   border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+/* 좌우 선택 버튼(세그먼트) — 드롭다운보다 현재 선택이 한눈에 보임 */
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;
+  background:#fff}
+.seg button{flex:1;border:0;padding:8px 6px;font:inherit;font-size:12.5px;
+  background:#fff;color:var(--sub);cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--navy);color:#fff;font-weight:700}
+.seg button:not(.on):hover{background:#eef3f8}
+
+/* 전체지표처럼 항목이 많을 때 2열로 깔아 세로 길이를 절반으로 줄임 */
+.rows.two .grpBody,.rows.two>.indRow{}
+@media(min-width:1100px){
+  .rows.two .grpBody{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+  .rows.two .grpBody>.indRow{grid-template-columns:repeat(12,minmax(0,1fr))}
+}
+
 /* 접이식 옵션 그룹 — 자주 안 쓰는 설정을 접어 화면이 세로로 늘어지지 않게 함 */
 details.opt{border:1px solid var(--line);border-radius:8px;margin-top:10px;background:#fff}
 details.opt>summary{cursor:pointer;list-style:none;padding:8px 10px;font-size:12.5px;

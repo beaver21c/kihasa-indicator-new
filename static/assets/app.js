@@ -299,7 +299,8 @@ function boxLayout(st, showVal, size){
   const span=st.max-st.min;
   const pad=span*0.08 || Math.abs(st.max)*0.08 || 1;
   const p=showVal?Math.round((size||9)*1.6):0;   // 값 라벨 공간
-  return {height:78+p*2, margin:{l:8,r:8,t:6+p,b:22+p}, showlegend:false,
+  // 좌우 여백은 양 끝 눈금 숫자가 잘리지 않을 만큼 확보함(기존 8px에서는 잘렸음)
+  return {height:78+p*2, margin:{l:26,r:26,t:6+p,b:22+p}, showlegend:false,
     paper_bgcolor:"#fff", plot_bgcolor:"#fff",
     font:{family:"Noto Sans KR, sans-serif",size:10,color:REFC.caption},
     xaxis:{range:[st.min-pad, st.max+pad], showgrid:false, zeroline:false,
@@ -370,12 +371,18 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
     const areaLab=(!groupByArea&&it)?`${it.area}. ${it.area_name}`:"";
 
     const row=el("div","indRow");
-    // 좌: 지표명 · 단위(· 연도 · 영역)
+    // 좌: 지표명 · 단위(· 연도 · 영역) · data저장
     const c1=el("div","c-nm");
     c1.append(el("div","nm",sr.name));
     c1.append(el("div","un",
       `단위: ${sr.unit||"–"} <span class="yr">${yr}년</span>`+
       (areaLab?` <span class="dim">· ${areaLab}</span>`:"")));
+    const dl=el("button","dlBtn","⤓ data저장");
+    dl.onclick=()=>{ dl.disabled=true; const t=dl.textContent; dl.textContent="저장 중…";
+      exportIndicator(sr.code, yr, region, basis)
+        .catch(e=>alert("저장 실패: "+e.message))
+        .finally(()=>{ dl.disabled=false; dl.textContent=t; }); };
+    c1.append(dl);
     // 중: 선택지역 값 / 비교평균
     const c2=el("div","c-vl");
     c2.append(el("div","big",fmtRef(sv)));
@@ -409,46 +416,65 @@ async function saveReportPNG(codes, year, region, basis, fname, btn, showVal, si
     const series=await Promise.all(codes.map(getSeries));
     const grp=groupCodes(basis,region), rName=regName(region);
     const perLatest=(year==null);              // 핵심지표 모드는 지표별 최신 연도
-    const n=series.length, H=showVal?118+Math.round((size||9)*2.2):118,
-          data=[], ann=[], shp=[], layout={
-      width:900, height:80+n*H, margin:{l:14,r:20,t:60,b:16}, showlegend:false,
+    /* 화면의 행 구조(좌: 지표명·단위·연도 / 중: 선택값·평균 / 우: 박스플롯·분포요약)를
+       그대로 옮김. 좌·중 영역은 주석으로 그리고 플롯은 오른쪽 58%에만 배치함. */
+    const W=980, PLOT_X0=.42, ROW=104;
+    const n=series.length, data=[], ann=[], shp=[], layout={
+      width:W, height:86+n*ROW, margin:{l:16,r:16,t:64,b:14}, showlegend:false,
       font:{family:"Noto Sans KR"}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",
-      grid:{rows:n,columns:1,pattern:"independent",ygap:.62},
-      title:{text:`지역사회보장지표 리포트 — ${rName} `+
-        `(${perLatest?"지표별 최신 연도":year+"년"}, ${basisLabel(basis)} 비교)`,
-        font:{size:15,color:REFC.brand},x:.02}};
+      grid:{rows:n,columns:1,pattern:"independent",ygap:.55},
+      title:{text:`지역사회보장지표 — ${rName} `+
+        `<span style="font-size:12px;color:#64748b">`+
+        `(${perLatest?"지표별 최신 연도":year+"년"} · ${basisLabel(basis)} 비교)</span>`,
+        font:{size:16,color:REFC.brand},x:.017,y:.985}};
     series.forEach((sr,i)=>{
-      const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y";
+      const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y", sfx=i?i+1:"";
       const yr=perLatest?latestYearOf(sr,grp):year;
       const vals=grp.map(c=>valAt(sr,c,yr)).filter(v=>v!=null).sort((a,b)=>a-b);
-      const stt=boxStats(vals), empty=!stt;
+      const stt=boxStats(vals), empty=!stt, sv=valAt(sr,region,yr);
+      const A=(x,y,t,f,anch)=>ann.push({xref:ax+" domain",yref:ay+" domain",
+        x,y,text:t,showarrow:false,xanchor:anch||"left",yanchor:"middle",font:f});
+      // 플롯 영역을 오른쪽으로 밀어 좌측에 글자 자리를 만듦
+      layout["xaxis"+sfx]={domain:[PLOT_X0,1], showgrid:false, zeroline:false,
+        tickfont:{size:9,color:REFC.caption}, visible:!empty};
+      layout["yaxis"+sfx]={visible:false, range:[-1,1]};
+
+      // 좌: 지표명 / 단위·연도  (도메인 좌표를 음수로 줘 플롯 왼쪽 바깥에 배치)
+      const L0=-PLOT_X0/(1-PLOT_X0);                 // 캔버스 왼쪽 끝
+      A(L0, .78, `<b>${sr.name}</b>`, {size:12,color:"#1e293b"});
+      A(L0, .30, `단위: ${sr.unit||"–"} · ${yr}년`, {size:9.5,color:"#94a3b8"});
+      // 중: 선택 지역 값 / 비교평균
+      A(L0*0.30, .80, fmtRef(sv), {size:15,color:"#b91c1c"}, "right");
+      A(L0*0.30, .30, `평균 ${fmtRef(stt&&stt.avg)}`, {size:9.5,color:"#64748b"}, "right");
+
       if(!empty){
-        boxTraces(stt, valAt(sr,region,yr), rName, showVal, size)
+        boxTraces(stt, sv, rName, false, size)
           .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
         const pad=(stt.max-stt.min)*0.08 || Math.abs(stt.max)*0.08 || 1;
-        layout["xaxis"+(i?i+1:"")]={range:[stt.min-pad,stt.max+pad],showgrid:false,
-          zeroline:false,tickfont:{size:9,color:REFC.caption}};
-        // 위스커·IQR은 서브플롯 축에 고정해 그림(화면 표시와 동일 도형)
+        layout["xaxis"+sfx].range=[stt.min-pad, stt.max+pad];
         const L=(x0,x1,y0,y1)=>({type:"line",xref:ax,yref:ay,x0,x1,y0,y1,
           line:{color:REFC.whisker,width:2}});
         shp.push(L(stt.min,stt.max,0,0), L(stt.min,stt.min,-.18,.18),
                  L(stt.max,stt.max,-.18,.18),
                  {type:"rect",xref:ax,yref:ay,x0:stt.q1,x1:stt.q3,y0:-.28,y1:.28,
                   fillcolor:REFC.iqr,line:{width:0},layer:"below"});
+        // 우: 분포 요약(화면의 Min·Q1·평균·Q3·Max·N 줄)
+        const f={size:8.5,color:"#94a3b8"};
+        [["Min",stt.min,0],["Q1",stt.q1,.2],["평균",stt.avg,.4],
+         ["Q3",stt.q3,.6],["Max",stt.max,.8],["N",stt.n,1]]
+          .forEach(([k,v,x])=>A(x, -.62, `${k} ${k==="N"?v:fmtRef(v)}`, f,
+            x===0?"left":(x===1?"right":"center")));
       }else{
         data.push({type:"scatter",x:[0],y:[0],mode:"markers",
           marker:{opacity:0},hoverinfo:"skip",showlegend:false,xaxis:ax,yaxis:ay});
-        layout["xaxis"+(i?i+1:"")]={visible:false};
+        A(0, 0, `${yr}년 비교집단 데이터 없음`, {size:9.5,color:"#94a3b8"});
       }
-      layout["yaxis"+(i?i+1:"")]={visible:false,range:[-1,1]};
-      ann.push({xref:ax+" domain",yref:ay+" domain",x:0,y:1.42,showarrow:false,
-        xanchor:"left",font:{size:11.5,color:empty?"#9aa3af":"#1e293b"},
-        text:`<b>${sr.code}</b> ${sr.name}${sr.unit?` (${sr.unit})`:""} `+
-             `<span style="color:#64748b">· ${yr}년</span>`+
-             (empty?`  <i>· 데이터 없음</i>`:"")});
+      // 행 구분선
+      shp.push({type:"line",xref:ax+" domain",yref:ay+" domain",
+        x0:L0,x1:1,y0:-1.05,y1:-1.05,line:{color:"#f1f5f9",width:1}});
     });
     layout.annotations=ann; layout.shapes=shp;
-    const url=await Plotly.toImage({data,layout},{format:"png",width:900,
+    const url=await Plotly.toImage({data,layout},{format:"png",width:W,
       height:layout.height,scale:2});
     const a=document.createElement("a"); a.href=url; a.download=fname; a.click();
   }catch(e){ alert("저장 실패: "+e.message); }
@@ -464,8 +490,8 @@ function initFocus(){
   Object.entries(S.cat.areas).forEach(([k,v])=>{ if(k!=="Z") ar.add(new Option(`${k}. ${v}`,k)); });
   const set=$("#f-set");
   /* 핵심지표 모드: 연도·영역 선택 없이 지표별 최신값만 봄(year=null)
-     전체지표 모드: 기존과 동일하게 연도·영역을 골라 봄 */
-  const isKey=()=>set.value==="key";
+     전체지표 모드: 기존과 동일하게 연도·영역을 골라 보며 2열로 배치함 */
+  const isKey=()=>set.dataset.value==="key";
   const pickCodes=()=>isKey()
     ? KEY_CODES.filter(c=>item(c))
     : S.cat.items.filter(i=>i.kind==="지표")
@@ -473,13 +499,21 @@ function initFocus(){
   const go=()=>{ S.region=sg.value; S.basis=bs.value; S.year=+yr.value; S.area=ar.value;
     const key=isKey();
     $("#f-allopts").style.display=key?"none":"";
+    $("#f-cards").classList.toggle("two",!key);   // 전체지표는 2열 배치
     const codes=pickCodes();
     $("#f-head").innerHTML=reportHead(S.region, key?"지표별 최신":S.year, S.basis,
         key?`핵심지표 ${codes.length}개`:`전체지표 ${codes.length}개`)+legendHTML();
     // 핵심지표는 영역 그룹 없이 제시 순서대로, 전체지표는 영역별로 묶어서 표시
     renderBoxCards($("#f-cards"), codes, key?null:S.year, S.region, S.basis, !key); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
-  [sg,yr,bs,ar,set].forEach(x=>x.onchange=go);
+  [sg,yr,bs,ar].forEach(x=>x.onchange=go);
+  // 세그먼트 버튼(좌우 선택)
+  set.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    if(set.dataset.value===b.dataset.v) return;
+    set.dataset.value=b.dataset.v;
+    set.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    go();
+  });
   $("#f-save").onclick=e=>{
     const key=isKey();
     saveReportPNG(pickCodes(), key?null:S.year, S.region, S.basis,
@@ -517,6 +551,8 @@ function customRender(){
     +`<div class="selChips">${chips}</div>`+legendHTML();
   $("#c-head").querySelectorAll(".selChips .x").forEach(b=>b.onclick=()=>{
     S.cSel.delete(b.dataset.c); customList(); customRender(); });
+  // 10개까지는 1열, 11개부터 2열로 깔아 세로 길이를 줄임
+  host.classList.toggle("two", S.cSel.size>10);
   renderBoxCards(host,[...S.cSel],yr,rg,bs,false);
 }
 function initCustom(){
@@ -531,7 +567,9 @@ function initCustom(){
   $("#c-q").oninput=e=>{ S.cQuery=e.target.value; customList(); };
   $("#c-clear").onclick=()=>{ S.cSel.clear(); customList(); customRender(); };
   $("#c-save").onclick=e=>saveReportPNG([...S.cSel],+yr.value,sg.value,$("#c-basis").value,
-      `지역맞춤_${regName(sg.value)}_${yr.value}.png`, e.target);
+      `맞춤형지표_${regName(sg.value)}_${yr.value}.png`, e.target);
+  // 처음 열었을 때 빈 화면 대신 첫 지표가 선택되어 있게 함
+  if(!S.cSel.size){ const first=S.cat.items[0]; if(first) S.cSel.add(first.code); }
   customList(); customRender();
 }
 
@@ -569,7 +607,8 @@ function trendTraces(sr, y0, y1){
   return {yrs,tr};
 }
 const trendLayout=(sr,big)=>({
-  margin:{l:52,r:big?54:16,t:S.tVal?10+Math.round(S.fs.trend*1.3):8,b:30},
+  // 오른쪽 여백: 마지막 연도 눈금·값 라벨이 잘리지 않도록 확보함
+  margin:{l:52,r:big?60:34,t:S.tVal?10+Math.round(S.fs.trend*1.3):8,b:30},
   height:(big?430:230)+(S.tVal?Math.round(S.fs.trend*2.2):0),
   font:{family:"Noto Sans KR",size:11.5},
   xaxis:{dtick:1,gridcolor:"#eef1f5"},
@@ -598,6 +637,11 @@ async function trendRender(){
     card.append(el("div","meta",`${y0}~${y1} · ${
       S.tMode==="multi"?"복수 지역 직접 비교":`단일 지역 vs ${basisLabel(S.tBasis)} 비교집단`}`));
     const zb=el("button","zoom","확대 ↗"); zb.onclick=()=>openModal(sr.code); card.append(zb);
+    const dl=el("button","dlCard","⤓ data저장");
+    dl.onclick=()=>{ dl.disabled=true; const t=dl.textContent; dl.textContent="저장 중…";
+      exportTrend(sr.code, y0, y1).catch(e=>alert("저장 실패: "+e.message))
+        .finally(()=>{ dl.disabled=false; dl.textContent=t; }); };
+    card.append(dl);
     const pd=el("div","plot"); card.append(pd); host.append(card);
     const {tr}=trendTraces(sr,y0,y1);
     Plotly.newPlot(pd,withValues(tr,S.tVal,S.fs.trend),trendLayout(sr,false),
@@ -854,6 +898,12 @@ async function mapRender(){
       ` (내림차순)`;
   };
   showInfo(selSgg);                                  // 초기 표시는 나의 지역
+  // 엑셀 내려받기 — 화면에 그린 표시 지역·계급 구간을 그대로 넘김
+  const dlb=$("#m-dl");
+  dlb.onclick=()=>{ dlb.disabled=true; const t=dlb.textContent; dlb.textContent="저장 중…";
+    exportMap(S.mCode, year, selSgg, basis, view, brk, mtd, String(k))
+      .catch(e=>alert("저장 실패: "+e.message))
+      .finally(()=>{ dlb.disabled=false; dlb.textContent=t; }); };
   const gd=await gdP;
   gd.on("plotly_click", ev=>{
     const p=ev.points?.[0]; if(!p||!p.location) return;     // 라벨·결측 레이어 제외
@@ -882,11 +932,42 @@ function initMap(){
   S.mCode="B6"; mapList(); mapRender();      // 초기: 노인인구비율
 }
 
+/* ---------- 차트 폭 재계산 ----------
+   Plotly는 그리는 시점의 컨테이너 폭으로 크기를 잡음. 사이드바 접이식 그룹을 펼치거나
+   탭을 전환해 폭이 바뀌면 이전 폭 그대로 남아 오른쪽이 잘려 보였음.
+   보이는 영역의 차트를 한 번에 다시 맞춰 줌. */
+let _fitTimer=null;
+function fitPlots(root){
+  clearTimeout(_fitTimer);
+  _fitTimer=setTimeout(()=>{
+    const scope=root||document;
+    scope.querySelectorAll(".js-plotly-plot").forEach(gd=>{
+      if(gd.offsetParent===null) return;              // 숨겨진 탭은 건너뜀
+      try{ Plotly.Plots.resize(gd); }catch(e){}
+    });
+  },80);
+}
+/* 컨테이너 폭 변화를 직접 감시(창 크기 변경 외의 경우까지 포함) */
+function watchWidth(){
+  if(typeof ResizeObserver==="undefined") return;
+  let last=new Map();
+  const ro=new ResizeObserver(es=>{
+    let changed=false;
+    for(const e of es){
+      const w=Math.round(e.contentRect.width);
+      if(last.get(e.target)!==w){ last.set(e.target,w); changed=true; }
+    }
+    if(changed) fitPlots();
+  });
+  document.querySelectorAll("main.content").forEach(m=>ro.observe(m));
+}
+
 /* ---------- 탭 전환·초기화 ---------- */
 function showTab(t){ S.tab=t;
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   document.querySelectorAll("section.page").forEach(p=>p.style.display=p.id==="page-"+t?"":"none");
   window.scrollTo(0,0);
+  fitPlots($("#page-"+t));            // 숨어 있는 동안 폭이 어긋난 차트를 다시 맞춤
 }
 async function boot(){
   try{
@@ -910,5 +991,8 @@ async function boot(){
   initFocus(); initCustom(); initTrend(); initMap(); showTab("home");
   if(typeof initBuilder==="function") initBuilder();
   if(typeof initNLQ==="function") initNLQ();
+  watchWidth();
+  // 접이식 옵션을 펼치면 사이드바 폭이 바뀌므로 차트를 다시 맞춤
+  document.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>fitPlots()));
 }
 if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);

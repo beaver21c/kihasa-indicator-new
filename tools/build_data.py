@@ -27,7 +27,12 @@ TYPE7 = {1: "광역도시형", 2: "일반도시형", 3: "대규모 제한도시�
 
 
 def norm(s):
-    return unicodedata.normalize("NFC", str(s)).strip() if s is not None else None
+    """문자열 정규화. None·NaN은 None으로 돌려 'nan' 문자열이 새는 것을 막음."""
+    if s is None:
+        return None
+    if isinstance(s, float) and s != s:          # NaN
+        return None
+    return unicodedata.normalize("NFC", str(s)).strip()
 
 
 def rnd(v):
@@ -46,7 +51,11 @@ def parse_overview(path):
         code = f"{norm(r['지표영역'])}{int(r['지표번호'])}"
         out[code] = {"name": norm(r["지표명"]), "area": norm(r["지표영역"]),
                      "area_name": norm(r["영역명"]), "unit": norm(r["단위"]) or "",
-                     "formula": norm(r["산식"]) or ""}
+                     "formula": norm(r["산식"]) or "",
+                     # 엑셀 다운로드의 "지표정보" 시트에 원자료 설명을 그대로 싣기 위함
+                     "desc": norm(r["설명"]) or "",
+                     "source": norm(r["출처"]) or "",
+                     "usage": norm(r["활용"]) or ""}
     return out
 
 
@@ -55,12 +64,13 @@ def parse_composition_names(path):
     df.columns = ["영역명", "지표영역", "지표번호", "생산시작연도", "생산연도",
                   "일련번호", "데이터명", "구분", "출처", "링크"][: len(df.columns)]
     df = df.dropna(subset=["지표영역", "지표번호", "일련번호"])
-    names = {}
+    names, srcs = {}, {}
     for _, r in df.iterrows():
         a, n, s = norm(r["지표영역"]), int(r["지표번호"]), int(r["일련번호"])
         code = f"{a}{n}" if s == 0 else f"{a}{n}_{s}"
         names.setdefault(code, norm(r["데이터명"]))
-    return names
+        srcs.setdefault(code, norm(r["출처"]) or "")     # 구성데이터 출처
+    return names, srcs
 
 
 def parse_regions(path):
@@ -86,7 +96,7 @@ def main():
     os.makedirs(os.path.join(out, "series"), exist_ok=True)
 
     ind_meta = parse_overview(src)
-    ds_names = parse_composition_names(src)
+    ds_names, ds_src = parse_composition_names(src)
     type7 = parse_regions(src)
 
     wb = openpyxl.load_workbook(src, read_only=True, data_only=True)
@@ -144,6 +154,9 @@ def main():
                                    or ("공통" if code.startswith("Z") else ""),
                       "unit": im["unit"] if im else "",
                       "formula": im["formula"] if im else "",
+                      "desc": im["desc"] if im else "",
+                      "source": (im["source"] if im else "") or ds_src.get(code, ""),
+                      "usage": im["usage"] if im else "",
                       "years_sgg": yrs_sgg, "n_values": n})
     wb.close()
 
