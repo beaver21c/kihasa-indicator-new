@@ -42,6 +42,12 @@ const PLOTCFG={displaylogo:false, responsive:true,
   toImageButtonOptions:{format:"png",scale:2}};
 const MAXC=20, MAXT=10, MAXR=5;
 
+/* 대표지표 22개 — 지역중심 탭 기본 화면.
+   영역별 핵심 지표만 추린 목록이며 순서는 제시안을 그대로 따름.
+   지표마다 생산 주기가 달라(2025·2024 혼재) 연도는 고정하지 않고 각각 최신값을 씀. */
+const KEY_CODES=["A1","A4","A10","B1","B2","B3","B6","B8","B10","B13","B14",
+                 "C1","D2","D7","D11","D15","D17","F1","G4","H4","J3","J5"];
+
 const $=s=>document.querySelector(s);
 const el=(t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
 
@@ -314,7 +320,7 @@ function reportHead(region, year, basis, extra){
   const chip=t=>`<span class="rc">${t}</span>`;
   return `<div class="rptHead">
     <div class="ttl">${r.sido||""} ${r.sigungu||""}
-      <span class="yr">· ${year}년</span></div>
+      <span class="yr">· ${typeof year==="number"?year+"년":year}</span></div>
     <div class="sub">${chip(basisLabel(basis)+" 비교")}${
       r.type7!=null?chip((S.cat.type7_labels||{})[r.type7]||""):""}${
       extra?chip(extra):""}</div>
@@ -327,6 +333,17 @@ const legendHTML=()=>`<div class="lgd">
   <span class="it"><i class="ln" style="background:${REFC.whisker}"></i>Min~Max</span>
 </div>`;
 
+/* 지표별 최신 연도 — 비교집단에 유효값이 하나라도 있는 가장 최근 연도.
+   지표마다 생산 주기가 달라(2025 / 2024 혼재) 연도를 고정하면 빈 행이 생김 */
+function latestYearOf(sr, grp){
+  for(let i=sr.years.length-1;i>=0;i--){
+    const y=sr.years[i];
+    if(grp.some(c=>valAt(sr,c,y)!=null)) return y;
+  }
+  return sr.years.at(-1);
+}
+
+/* year=null 이면 지표별 최신 연도를 각각 적용함(대표지표 모드) */
 async function renderBoxCards(host, codes, year, region, basis, groupByArea, showVal, size){
   host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
   let series;
@@ -334,9 +351,11 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
   catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
   st.remove();
   const grp=groupCodes(basis,region), rName=regName(region);
+  const perLatest=(year==null);
   let lastArea=null, sec=null;
   for(const sr of series){
     const it=item(sr.code);
+    const yr=perLatest?latestYearOf(sr,grp):year;  // 지표마다 산출
     if(groupByArea && it && it.area_name!==lastArea){
       lastArea=it.area_name;
       // 영역 단위로 접을 수 있게 함(기본 펼침) — 76행이 한 번에 쌓이는 부담을 덜어 줌
@@ -345,17 +364,18 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
       sec=el("div","grpBody"); dt.append(sm,sec); host.append(dt);
     }
     const box=sec||host;
-    const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
+    const vals=grp.map(c=>valAt(sr,c,yr)).filter(v=>v!=null).sort((a,b)=>a-b);
     const stt=boxStats(vals);
-    const sv=valAt(sr,region,year);
+    const sv=valAt(sr,region,yr);
     const areaLab=(!groupByArea&&it)?`${it.area}. ${it.area_name}`:"";
 
     const row=el("div","indRow");
-    // 좌: 지표명 · 단위(·영역)
+    // 좌: 지표명 · 단위(· 연도 · 영역)
     const c1=el("div","c-nm");
     c1.append(el("div","nm",sr.name));
     c1.append(el("div","un",
-      `단위: ${sr.unit||"–"}${areaLab?` <span class="dim">· ${areaLab}</span>`:""}`));
+      `단위: ${sr.unit||"–"} <span class="yr">${yr}년</span>`+
+      (areaLab?` <span class="dim">· ${areaLab}</span>`:"")));
     // 중: 선택지역 값 / 비교평균
     const c2=el("div","c-vl");
     c2.append(el("div","big",fmtRef(sv)));
@@ -365,7 +385,7 @@ async function renderBoxCards(host, codes, year, region, basis, groupByArea, sho
     row.append(c1,c2,c3); box.append(row);
 
     if(!stt){
-      c3.append(el("div","nostat",`${year}년 비교집단 데이터 없음`));
+      c3.append(el("div","nostat",`${yr}년 비교집단 데이터 없음`));
       continue;
     }
     const pd=el("div"); c3.append(pd);
@@ -388,19 +408,22 @@ async function saveReportPNG(codes, year, region, basis, fname, btn, showVal, si
   try{
     const series=await Promise.all(codes.map(getSeries));
     const grp=groupCodes(basis,region), rName=regName(region);
+    const perLatest=(year==null);              // 대표지표 모드는 지표별 최신 연도
     const n=series.length, H=showVal?118+Math.round((size||9)*2.2):118,
           data=[], ann=[], shp=[], layout={
       width:900, height:80+n*H, margin:{l:14,r:20,t:60,b:16}, showlegend:false,
       font:{family:"Noto Sans KR"}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",
       grid:{rows:n,columns:1,pattern:"independent",ygap:.62},
-      title:{text:`지역사회보장지표 리포트 — ${rName} (${year}년, ${basisLabel(basis)} 비교)`,
+      title:{text:`지역사회보장지표 리포트 — ${rName} `+
+        `(${perLatest?"지표별 최신 연도":year+"년"}, ${basisLabel(basis)} 비교)`,
         font:{size:15,color:REFC.brand},x:.02}};
     series.forEach((sr,i)=>{
       const ax=i? "x"+(i+1):"x", ay=i? "y"+(i+1):"y";
-      const vals=grp.map(c=>valAt(sr,c,year)).filter(v=>v!=null).sort((a,b)=>a-b);
+      const yr=perLatest?latestYearOf(sr,grp):year;
+      const vals=grp.map(c=>valAt(sr,c,yr)).filter(v=>v!=null).sort((a,b)=>a-b);
       const stt=boxStats(vals), empty=!stt;
       if(!empty){
-        boxTraces(stt, valAt(sr,region,year), rName, showVal, size)
+        boxTraces(stt, valAt(sr,region,yr), rName, showVal, size)
           .forEach(tr=>data.push({...tr,xaxis:ax,yaxis:ay}));
         const pad=(stt.max-stt.min)*0.08 || Math.abs(stt.max)*0.08 || 1;
         layout["xaxis"+(i?i+1:"")]={range:[stt.min-pad,stt.max+pad],showgrid:false,
@@ -420,8 +443,9 @@ async function saveReportPNG(codes, year, region, basis, fname, btn, showVal, si
       layout["yaxis"+(i?i+1:"")]={visible:false,range:[-1,1]};
       ann.push({xref:ax+" domain",yref:ay+" domain",x:0,y:1.42,showarrow:false,
         xanchor:"left",font:{size:11.5,color:empty?"#9aa3af":"#1e293b"},
-        text:`<b>${sr.code}</b> ${sr.name}${sr.unit?` (${sr.unit})`:""}`+
-             (empty?`  <i>· ${year}년 데이터 없음</i>`:"")});
+        text:`<b>${sr.code}</b> ${sr.name}${sr.unit?` (${sr.unit})`:""} `+
+             `<span style="color:#64748b">· ${yr}년</span>`+
+             (empty?`  <i>· 데이터 없음</i>`:"")});
     });
     layout.annotations=ann; layout.shapes=shp;
     const url=await Plotly.toImage({data,layout},{format:"png",width:900,
@@ -438,19 +462,28 @@ function initFocus(){
   fillYears(yr,S.cat.years,S.cat.years.at(-1));
   ar.add(new Option("전체 영역","ALL"));
   Object.entries(S.cat.areas).forEach(([k,v])=>{ if(k!=="Z") ar.add(new Option(`${k}. ${v}`,k)); });
+  const set=$("#f-set");
+  /* 대표지표 모드: 연도·영역 선택 없이 지표별 최신값만 봄(year=null)
+     전체지표 모드: 기존과 동일하게 연도·영역을 골라 봄 */
+  const isKey=()=>set.value==="key";
+  const pickCodes=()=>isKey()
+    ? KEY_CODES.filter(c=>item(c))
+    : S.cat.items.filter(i=>i.kind==="지표")
+        .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
   const go=()=>{ S.region=sg.value; S.basis=bs.value; S.year=+yr.value; S.area=ar.value;
-    const codes=S.cat.items.filter(i=>i.kind==="지표")
-      .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
-    $("#f-head").innerHTML=reportHead(S.region,S.year,S.basis,`지표 ${codes.length}개`)
-      +legendHTML();
-    renderBoxCards($("#f-cards"), codes, S.year, S.region, S.basis, true); };
+    const key=isKey();
+    $("#f-allopts").style.display=key?"none":"";
+    const codes=pickCodes();
+    $("#f-head").innerHTML=reportHead(S.region, key?"지표별 최신":S.year, S.basis,
+        key?`대표지표 ${codes.length}개`:`전체지표 ${codes.length}개`)+legendHTML();
+    // 대표지표는 영역 그룹 없이 제시 순서대로, 전체지표는 영역별로 묶어서 표시
+    renderBoxCards($("#f-cards"), codes, key?null:S.year, S.region, S.basis, !key); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
-  [sg,yr,bs,ar].forEach(x=>x.onchange=go);
+  [sg,yr,bs,ar,set].forEach(x=>x.onchange=go);
   $("#f-save").onclick=e=>{
-    const codes=S.cat.items.filter(i=>i.kind==="지표")
-      .filter(i=>S.area==="ALL"||i.area===S.area).map(i=>i.code);
-    saveReportPNG(codes,S.year,S.region,S.basis,
-      `지역중심_${regName(S.region)}_${S.year}.png`, e.target); };
+    const key=isKey();
+    saveReportPNG(pickCodes(), key?null:S.year, S.region, S.basis,
+      `지역중심_${regName(S.region)}_${key?"대표지표":S.year}.png`, e.target); };
   go();
 }
 

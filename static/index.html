@@ -99,8 +99,15 @@
         <option value="광역" selected>광역(시·도) 내 비교</option>
         <option value="유형">시·군·구 유형별 비교</option>
       </select>
-      <h3>📅 연도</h3><select id="f-year"></select>
-      <h3>📁 영역</h3><select id="f-area"></select>
+      <h3>📋 지표 구성</h3>
+      <select id="f-set">
+        <option value="key" selected>대표지표 22개 (최신 연도)</option>
+        <option value="all">전체지표 76개</option>
+      </select>
+      <div id="f-allopts" style="display:none">
+        <h3>📅 연도</h3><select id="f-year"></select>
+        <h3>📁 영역</h3><select id="f-area"></select>
+      </div>
       <button class="btn" id="f-save">🖼 전체 리포트 PNG 저장</button>
       <div class="hint">박스플롯은 비교집단 시·군·구 분포이며, ◆는 선택 지역, ┃는 비교집단
         단순평균임. 시·도 공식값(소계)과는 산출 방식이 다름.</div>
