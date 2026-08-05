@@ -42,7 +42,7 @@ const PLOTCFG={displaylogo:false, responsive:true,
   toImageButtonOptions:{format:"png",scale:2}};
 const MAXC=20, MAXT=10, MAXR=5;
 
-/* 대표지표 22개 — 지역중심 탭 기본 화면.
+/* 핵심지표 22개 — 지역별 지표 현황 탭 기본 화면.
    영역별 핵심 지표만 추린 목록이며 순서는 제시안을 그대로 따름.
    지표마다 생산 주기가 달라(2025·2024 혼재) 연도는 고정하지 않고 각각 최신값을 씀. */
 const KEY_CODES=["A1","A4","A10","B1","B2","B3","B6","B8","B10","B13","B14",
@@ -343,7 +343,7 @@ function latestYearOf(sr, grp){
   return sr.years.at(-1);
 }
 
-/* year=null 이면 지표별 최신 연도를 각각 적용함(대표지표 모드) */
+/* year=null 이면 지표별 최신 연도를 각각 적용함(핵심지표 모드) */
 async function renderBoxCards(host, codes, year, region, basis, groupByArea, showVal, size){
   host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
   let series;
@@ -408,7 +408,7 @@ async function saveReportPNG(codes, year, region, basis, fname, btn, showVal, si
   try{
     const series=await Promise.all(codes.map(getSeries));
     const grp=groupCodes(basis,region), rName=regName(region);
-    const perLatest=(year==null);              // 대표지표 모드는 지표별 최신 연도
+    const perLatest=(year==null);              // 핵심지표 모드는 지표별 최신 연도
     const n=series.length, H=showVal?118+Math.round((size||9)*2.2):118,
           data=[], ann=[], shp=[], layout={
       width:900, height:80+n*H, margin:{l:14,r:20,t:60,b:16}, showlegend:false,
@@ -463,7 +463,7 @@ function initFocus(){
   ar.add(new Option("전체 영역","ALL"));
   Object.entries(S.cat.areas).forEach(([k,v])=>{ if(k!=="Z") ar.add(new Option(`${k}. ${v}`,k)); });
   const set=$("#f-set");
-  /* 대표지표 모드: 연도·영역 선택 없이 지표별 최신값만 봄(year=null)
+  /* 핵심지표 모드: 연도·영역 선택 없이 지표별 최신값만 봄(year=null)
      전체지표 모드: 기존과 동일하게 연도·영역을 골라 봄 */
   const isKey=()=>set.value==="key";
   const pickCodes=()=>isKey()
@@ -475,15 +475,15 @@ function initFocus(){
     $("#f-allopts").style.display=key?"none":"";
     const codes=pickCodes();
     $("#f-head").innerHTML=reportHead(S.region, key?"지표별 최신":S.year, S.basis,
-        key?`대표지표 ${codes.length}개`:`전체지표 ${codes.length}개`)+legendHTML();
-    // 대표지표는 영역 그룹 없이 제시 순서대로, 전체지표는 영역별로 묶어서 표시
+        key?`핵심지표 ${codes.length}개`:`전체지표 ${codes.length}개`)+legendHTML();
+    // 핵심지표는 영역 그룹 없이 제시 순서대로, 전체지표는 영역별로 묶어서 표시
     renderBoxCards($("#f-cards"), codes, key?null:S.year, S.region, S.basis, !key); };
   sd.onchange=()=>{ fillSgg(sg,sd.value); go(); };
   [sg,yr,bs,ar,set].forEach(x=>x.onchange=go);
   $("#f-save").onclick=e=>{
     const key=isKey();
     saveReportPNG(pickCodes(), key?null:S.year, S.region, S.basis,
-      `지역중심_${regName(S.region)}_${key?"대표지표":S.year}.png`, e.target); };
+      `지역중심_${regName(S.region)}_${key?"핵심지표":S.year}.png`, e.target); };
   go();
 }
 
@@ -896,9 +896,11 @@ async function boot(){
     `<div class="stat"><div class="lab">데이터 로드 오류: ${e.message}<br>data/ 폴더 존재 여부 확인 필요</div></div>`;
     return; }
   const yrs=S.cat.years;
+  const nKey=KEY_CODES.filter(c=>item(c)).length;
   $("#home-stats").innerHTML=`
-    <div class="stat"><div class="num">${S.cat.n_indicators}</div><div class="lab">핵심 지표(지역중심)</div></div>
-    <div class="stat"><div class="num">${S.cat.n_datasets}</div><div class="lab">전체 지표(지역맞춤)</div></div>
+    <div class="stat"><div class="num">${nKey}</div><div class="lab">핵심지표<br><span class="cd">지역별 지표 현황 기본 화면</span></div></div>
+    <div class="stat"><div class="num">${S.cat.n_indicators}</div><div class="lab">전체지표<br><span class="cd">공식 지표 전체</span></div></div>
+    <div class="stat"><div class="num">${S.cat.n_datasets}</div><div class="lab">지역별 데이터<br><span class="cd">지표 + 구성데이터</span></div></div>
     <div class="stat"><div class="num">${S.cat.n_sigungu}</div><div class="lab">분석 대상 시·군·구</div></div>
     <div class="stat"><div class="num">${yrs[0]}~${yrs.at(-1)}</div><div class="lab">수록 연도</div></div>`;
   $("#sub-line").textContent=

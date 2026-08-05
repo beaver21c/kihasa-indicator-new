@@ -19,11 +19,11 @@
 
 <nav class="tabs">
   <button data-tab="home" class="on">홈</button>
-  <button data-tab="focus">지역중심</button>
-  <button data-tab="custom">지역맞춤</button>
-  <button data-tab="trend">연도별 추이</button>
-  <button data-tab="map">지도</button>
-  <button data-tab="build">지표 만들기</button>
+  <button data-tab="focus">지역별 지표 현황</button>
+  <button data-tab="custom">맞춤형 지표 구성</button>
+  <button data-tab="trend">연도별 추이 분석</button>
+  <button data-tab="map">지역별 현황 지도</button>
+  <button data-tab="build">데이터 기반 신규지표 생성</button>
 </nav>
 
 <!-- ====================== 홈 ====================== -->
@@ -34,63 +34,66 @@
       <div class="stats" id="home-stats"></div>
 
       <div class="feature">
-        <h2>지역중심 리포트</h2>
+        <h2>지역별 지표 현황</h2>
         <ul>
-          <li>시·군·구 1곳 선택 → 공식 지표를 박스플롯으로 일괄 표시</li>
-          <li>영역별(돌봄·건강·교육·총괄 등) 그룹 표시, 비교 기준 3종(전국 / 광역 내 / 유형별)</li>
-          <li>연도 선택 시 전체 지표 동시 갱신, 전체 리포트 PNG 저장</li>
+          <li><b>핵심지표 22개</b>(기본) — 연도 선택 없이 지표별 최신값을 바로 표시</li>
+          <li><b>전체지표 76개</b> — 영역별로 묶어 보며 연도를 골라 확인</li>
+          <li>우리 지역 값이 비교집단 분포(Min·Q1·평균·Q3·Max) 중 어디인지 한눈에 확인</li>
+          <li>비교 기준 3종(광역 시·도 내 / 시·군·구 유형별 / 전국), 전체 리포트 PNG 저장</li>
         </ul>
         <span class="go" data-go="focus">바로가기 →</span>
       </div>
 
       <div class="feature">
-        <h2>지역맞춤 리포트</h2>
+        <h2>맞춤형 지표 구성</h2>
         <ul>
-          <li>전체 지표·구성데이터 중 최대 20개를 직접 선택해 비교</li>
-          <li>영역·지표명 검색 필터, 체크박스 다중 선택</li>
+          <li><b>지역별 데이터 187개</b> 중 최대 20개를 직접 골라 비교 구성</li>
+          <li>영역 필터·지표명 검색으로 필요한 항목만 추림</li>
           <li>선택 구성 그대로 PNG 저장</li>
         </ul>
         <span class="go" data-go="custom">바로가기 →</span>
       </div>
 
       <div class="feature">
-        <h2>지도 리포트</h2>
+        <h2>연도별 추이 분석</h2>
         <ul>
-          <li>지표 1개 선택 → 시·군·구 229개 단계구분도(choropleth) 표시</li>
-          <li>분류 방식 3종(자연분류 Jenks / 등분위 / 등간격), 계급 수 4~7</li>
-          <li>지역 클릭 시 값·전국 순위 표시, PNG 저장</li>
-        </ul>
-        <span class="go" data-go="map">바로가기 →</span>
-      </div>
-
-      <div class="feature">
-        <h2>맞춤형 지표 생성</h2>
-        <ul>
-          <li>데이터를 분자(합산 가능)·분모 칸에 드래그해 나만의 지표 구성</li>
-          <li>배치할 때마다 평균·범위·유효 지역 수·가용 연도를 실시간 확인</li>
-          <li>완성된 지표의 연도별 추이 그래프와 단계구분도 생성, URL 공유</li>
-        </ul>
-        <span class="go" data-go="build">바로가기 →</span>
-      </div>
-
-      <div class="feature">
-        <h2>연도별 추이</h2>
-        <ul>
-          <li>연도별 추이를 지역·비교집단 기준으로 비교(기간 선택 가능)</li>
+          <li>기간을 정해 우리 지역이 나아지는지 나빠지는지 확인</li>
           <li>복수 지역(최대 5) 직접 비교 / 단일 지역 vs 비교집단(Q1~Q3 밴드)</li>
           <li>선·막대 전환, 전국 평균 기준선, 카드 확대 + 두 지표 보조축 겹쳐보기</li>
         </ul>
         <span class="go" data-go="trend">바로가기 →</span>
       </div>
+
+      <div class="feature">
+        <h2>지역별 현황 지도</h2>
+        <ul>
+          <li>지표 1개 선택 → 우리 시·도 안에서(또는 전국) 단계구분도로 위치 확인</li>
+          <li>지역명·값 라벨 표시, 배경 지도(OpenStreetMap) 겹쳐보기</li>
+          <li>분류 방식 3종(자연분류 Jenks / 등분위 / 등간격), 계급 수 4~7, 색상 11종</li>
+          <li>지역 클릭 시 값·전국 순위·비교집단 내 순위 표시, PNG 저장</li>
+        </ul>
+        <span class="go" data-go="map">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>데이터 기반 신규지표 생성</h2>
+        <ul>
+          <li>지역별 데이터를 분자(합산 가능)·분모 칸에 배치해 새 지표를 직접 정의</li>
+          <li>배치할 때마다 평균·범위·유효 지역 수·가용 연도를 실시간 확인</li>
+          <li>만든 지표로 지역 비교·연도별 추이·단계구분도 생성, URL 공유</li>
+          <li>자연어로 설명하면 산식을 대신 구성(본인 Gemini 키 사용, 선택 기능)</li>
+        </ul>
+        <span class="go" data-go="build">바로가기 →</span>
+      </div>
     </main>
   </div>
 </section>
 
-<!-- ====================== 지역중심 ====================== -->
+<!-- ====================== 지역별 지표 현황 ====================== -->
 <section class="page" id="page-focus" style="display:none">
   <div class="wrap">
     <aside class="panel">
-      <h3>지역중심 리포트 설정</h3>
+      <h3>지역별 지표 현황 설정</h3>
       <h3>📍 시·도</h3><select id="f-sido"></select>
       <h3>시·군·구</h3><select id="f-sgg"></select>
       <h3>⚖️ 비교 기준</h3>
@@ -101,7 +104,7 @@
       </select>
       <h3>📋 지표 구성</h3>
       <select id="f-set">
-        <option value="key" selected>대표지표 22개 (최신 연도)</option>
+        <option value="key" selected>핵심지표 22개 (최신 연도)</option>
         <option value="all">전체지표 76개</option>
       </select>
       <div id="f-allopts" style="display:none">
@@ -119,11 +122,11 @@
   </div>
 </section>
 
-<!-- ====================== 지역맞춤 ====================== -->
+<!-- ====================== 맞춤형 지표 구성 ====================== -->
 <section class="page" id="page-custom" style="display:none">
   <div class="wrap">
     <aside class="panel">
-      <h3>지역맞춤 리포트 설정</h3>
+      <h3>맞춤형 지표 구성 설정</h3>
       <h3>📍 시·도</h3><select id="c-sido"></select>
       <h3>시·군·구</h3><select id="c-sgg"></select>
       <h3>⚖️ 비교 기준</h3>
@@ -152,7 +155,7 @@
 <section class="page" id="page-trend" style="display:none">
   <div class="wrap">
     <aside class="panel">
-      <h3>연도별 추이 설정</h3>
+      <h3>연도별 추이 분석 설정</h3>
       <h3>🔀 비교 모드</h3>
       <label><input type="radio" name="tmode" value="multi" checked> 복수 지역 직접 비교</label><br>
       <label><input type="radio" name="tmode" value="single"> 단일 지역 vs 비교집단</label>
@@ -211,7 +214,7 @@
 <section class="page" id="page-map" style="display:none">
   <div class="wrap">
     <aside class="panel">
-      <h3>지도 리포트 설정</h3>
+      <h3>지역별 현황 지도 설정</h3>
       <h3>📍 나의 지역</h3>
       <div class="row2"><select id="m-sido"></select><select id="m-sgg"></select></div>
       <h3>⚖️ 비교집단</h3>
@@ -283,7 +286,7 @@
   </div>
 </section>
 
-<!-- ====================== 지표 만들기 ====================== -->
+<!-- ====================== 데이터 기반 신규지표 생성 ====================== -->
 <section class="page" id="page-build" style="display:none">
   <div class="wrap">
     <aside class="panel">
