@@ -19,7 +19,7 @@ from datetime import datetime
 import pandas as pd
 import openpyxl
 
-META_SHEETS = {"지표개요", "데이터구성", "사회복지시설_분류(2026)", "지자체코드"}
+META_SHEETS = {"지표소개", "지표개요", "데이터구성", "사회복지시설_분류(2026)", "지자체코드"}
 CODE_RE = re.compile(r"_([A-Z]\d+(?:_\d+)?)$")
 MISSING = {"-", "–", "—", "·", "…", "...", "x", "X", "*"}
 TYPE7 = {1: "광역도시형", 2: "일반도시형", 3: "대규모 제한도시형",
@@ -107,7 +107,7 @@ def main():
     for sname in data_sheets:
         m = CODE_RE.search(sname)
         if not m:
-            print(f"⚠ 코드 추출 실패, 건너뜀: {sname}"); continue
+            print(f"[건너뜀] 코드 추출 실패: {sname}"); continue
         code = m.group(1)
         rows = list(wb[sname].iter_rows(values_only=True))
         years = []
