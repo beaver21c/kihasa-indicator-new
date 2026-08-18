@@ -239,6 +239,19 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
   padding:9px 11px;font-size:13px;line-height:1.8;margin-top:8px}
 .unoff{display:inline-block;background:#fdeaea;color:var(--red);font-size:11px;
   border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+/* 이용자 자료 GIS 분석 — 별도 앱을 iframe으로 싣는 화면(사이드바 없음) */
+.gisWrap{max-width:1500px;margin:0 auto;padding:12px 16px 16px}
+.gisBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:9px 14px;margin-bottom:10px}
+.gisBar b{color:var(--navy);font-size:13.5px}
+.gisBar .cd{font-size:12px;color:var(--sub);flex:1;min-width:220px}
+.gisBar a{font-size:12.5px;color:var(--navy);text-decoration:none;font-weight:700;
+  border:1px solid var(--navy);border-radius:7px;padding:4px 10px;white-space:nowrap}
+.gisBar a:hover{background:#eef3f8}
+#gis-frame{width:100%;height:calc(100vh - 190px);min-height:620px;
+  border:1px solid var(--line);border-radius:10px;background:#fff;display:block}
+
 /* 좌우 선택 버튼(세그먼트) — 드롭다운보다 현재 선택이 한눈에 보임 */
 .seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;
   background:#fff}

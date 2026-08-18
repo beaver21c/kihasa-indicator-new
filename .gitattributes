@@ -13,3 +13,11 @@ static/assets/plotly.min.js  linguist-vendored
 static/data/geo/sigungu.json linguist-generated
 static/data/series/*.json    linguist-generated
 source/sgg.topojson          linguist-generated
+
+# 이용자 자료 GIS 분석: 외부 저장소(rcssp_map) 빌드 산출물 사본.
+# 이 저장소에서 편집하지 않으므로 줄바꿈 변환 대상에서 제외해 바이트를 그대로 보존함
+# (동작 확인을 마친 번들을 체크아웃 시점에 다시 손대지 않게 하기 위함).
+static/gis/index.html        -text linguist-vendored
+static/gis/data/*.json       -text linguist-generated
+static/gis/data/*.topojson   -text linguist-generated
+static/gis/data/emd/*.topojson -text linguist-generated

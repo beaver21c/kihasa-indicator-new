@@ -24,6 +24,7 @@
   <button data-tab="trend">연도별 추이 분석</button>
   <button data-tab="map">지역별 현황 지도</button>
   <button data-tab="build">데이터 기반 신규지표 생성</button>
+  <button data-tab="gis">이용자 자료 GIS 분석</button>
 </nav>
 
 <!-- ====================== 홈 ====================== -->
@@ -84,6 +85,20 @@
           <li>자연어로 설명하면 산식을 대신 구성(본인 Gemini 키 사용, 선택 기능)</li>
         </ul>
         <span class="go" data-go="build">바로가기 →</span>
+      </div>
+
+      <div class="feature">
+        <h2>이용자 자료 GIS 분석</h2>
+        <ul>
+          <li>수록 지표가 아닌 <b>담당자가 가진 자료</b>를 지도로 시각화</li>
+          <li>보기 모드 3종 — 전국 시·군·구(255) / 시·도 내 <b>읍면동</b> / 시·군·구 내 <b>읍면동</b></li>
+          <li>지역코드·지역명이 기입된 엑셀 양식을 내려받아 값만 채워 업로드</li>
+          <li>색상 6종·분류 3종(등간격·분위수·자연단절)·계급 3~7 조합, 보고서 삽입용 PNG 저장</li>
+          <li>복지시설 등 기관 위치를 좌표(WGS84)로 올려 지도 위에 점으로 함께 표시</li>
+          <li>입력 자료는 이용자 브라우저에서만 처리되며 외부로 전송되지 않음
+            (엷은 배경 지도만 인터넷 필요 — 내부망에서는 경계·색상만 표시됨)</li>
+        </ul>
+        <span class="go" data-go="gis">바로가기 →</span>
       </div>
     </main>
   </div>
@@ -505,6 +520,20 @@
     </div>
   </div>
 </div>
+
+<!-- ====================== 이용자 자료 GIS 분석 ====================== -->
+<section class="page" id="page-gis" style="display:none">
+  <div class="gisWrap">
+    <div class="gisBar">
+      <b>이용자 자료 GIS 분석</b>
+      <span class="cd">담당자가 가진 자료를 읍면동 단위까지 지도로 표현함.
+        수록 지표를 보려면 [지역별 현황 지도] 탭을 사용할 것</span>
+      <a id="gis-open" href="gis/index.html" target="_blank" rel="noopener">새 탭에서 열기 ↗</a>
+    </div>
+    <iframe id="gis-frame" src="gis/index.html" title="이용자 자료 GIS 분석"
+            loading="lazy"></iframe>
+  </div>
+</section>
 
 <footer>
   원자료: 보건복지부·한국보건사회연구원, 「지역사회보장지표」<br>
