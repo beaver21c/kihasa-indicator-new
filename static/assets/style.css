@@ -292,6 +292,30 @@ details.fold>summary .ttl{font-weight:700;font-size:13.5px}
 details.fold>summary .desc{font-size:12px;color:var(--sub)}
 details.fold .body{padding:0 14px 14px}
 
+/* 자연어 지표 — API 키 상태(접힌 제목줄에서도 보이게) */
+.qchip{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:11px;
+  border:1px solid var(--line);background:#f4f6f9;color:var(--sub);white-space:nowrap}
+.qchip[data-s="ok"]{background:#e7f5ec;border-color:#b7e0c4;color:#15803d}
+.qchip[data-s="fail"]{background:#fdeaea;border-color:#f3b8b8;color:var(--red)}
+.qchip[data-s="busy"],.qchip[data-s="idle"]{background:#fff8e6;border-color:#f0d48a;color:#92400e}
+.qchip[data-s="force"]{background:#eef3f8;color:var(--navy)}
+.qdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:4px;vertical-align:1px}
+.qdot[data-s="ok"]{background:#16a34a}.qdot[data-s="fail"]{background:var(--red)}
+.qdot[data-s="busy"],.qdot[data-s="idle"]{background:#d97706}.qdot[data-s="force"]{background:var(--navy)}
+.linkbtn{border:0;background:none;color:var(--navy);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px;padding:0}
+.qerr{color:var(--red)}
+.qsteps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.qsteps li{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:start;line-height:1.5}
+.qsteps .ic{font-weight:700;text-align:center;color:#9ca3af}
+.qsteps li[data-st="ok"] .ic{color:#15803d}.qsteps li[data-st="bad"] .ic{color:var(--red)}
+.qsteps li[data-st="warn"] .ic,.qsteps li[data-st="run"] .ic{color:#b45309}
+.qverdict{margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-weight:700}
+.qverdict.ok{color:#15803d}.qverdict.bad{color:var(--red)}
+.qfix{margin-top:8px;background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:9px 11px;
+  font-size:12.5px;line-height:1.7}
+.qtried{margin-top:6px}.qtried summary{cursor:pointer;color:var(--sub)}
+#q-modal [hidden],#page-build [hidden]{display:none!important}
+
 /* 라벨 글자 크기 조절기(− 값 +) — 지도 라벨·그래프 값 라벨 공용 */
 .fsz{display:inline-flex;align-items:center;gap:4px;margin-top:6px;
   border:1px solid var(--line);border-radius:7px;padding:2px 4px;background:#fff}
