@@ -134,6 +134,7 @@ function slotChips(){
 /* ---------- 미리보기(실시간) ---------- */
 let bSeq=0;
 async function refresh(){
+  const seq=++bSeq;                                       // 조기 종료 경로도 이전 호출을 무효화함
   slotChips(); bList(); $("#b-results").style.display="none"; B.built=null;
   const codes=[...B.num, ...(B.den?[B.den]:[])];
   const pv=$("#b-prev"), wn=$("#b-warn");
@@ -142,12 +143,11 @@ async function refresh(){
   const years=interYears(codes);
   if(!years.length){ pv.innerHTML=`<b style="color:${RED}">공통 연도 없음</b> — 조합 불가`;
     wn.style.display="none"; $("#b-go").disabled=true; return; }
-  const seq=++bSeq;
   pv.innerHTML=`<span class="cd">계산 중…</span>`;
   let sm;
   try{ const arr=await Promise.all(codes.map(getSeries));
     sm=Object.fromEntries(arr.map(s=>[s.code,s])); }
-  catch(e){ pv.textContent="데이터 로드 오류: "+e.message; return; }
+  catch(e){ if(seq===bSeq) pv.textContent="데이터 로드 오류: "+e.message; return; }
   if(seq!==bSeq) return;                                  // 최신 상태만 반영
   B.coef=parseFloat($("#b-coef").value);
   const cc=computeCustom(B.num,B.den,B.coef,sm);
@@ -275,13 +275,16 @@ function bTrend(){
 }
 
 /* ---------- 결과: 지도 ---------- */
+let bMapSeq=0;                                            // 비동기 렌더 경합 방지(refresh와 동일)
 async function bMap(){
+  const seq=++bMapSeq;
   const bb=B.built;
   const yi=+$("#b-m-year").value, method=$("#b-m-method").value,
         k=+$("#b-m-k").value, rev=$("#b-m-rev").value==="1",
         pal=$("#b-m-pal").value, lblMode=$("#b-m-label").value;
   let geo; try{ geo=await getGeo(); }
-  catch(e){ $("#b-msub").textContent="경계 로드 오류: "+e.message; return; }
+  catch(e){ if(seq===bMapSeq) $("#b-msub").textContent="경계 로드 오류: "+e.message; return; }
+  if(seq!==bMapSeq) return;                               // 더 늦게 호출된 렌더가 있으면 버림
   // 표시 범위·배경은 지도 탭과 동일 체계를 사용함
   const myRg=$("#b-sgg").value, basis=$("#b-basis").value,
         vmode=$("#b-m-view").value, onBase=$("#b-m-base").value==="osm";
@@ -355,6 +358,7 @@ async function bMap(){
     `${bb.years[yi]}년 · ◆ ${regName(myRg)} · 표시 ${vLab}(${rows.length}) · `+
     `${basisLabel(basis)} 비교 · ${mtd} ${cols.length}계급 · 유효 ${has.length}/${rows.length}`;
   const gd=await gdP;
+  if(seq!==bMapSeq) return;                               // 이전 호출의 클릭 핸들러 중복 등록 방지
   gd.on("plotly_click",ev=>{
     const p=ev.points?.[0], v=has.find(r=>r.code===p?.location); if(!v) return;
     const rank=[...has].sort((a,b)=>b.v-a.v).findIndex(r=>r.code===v.code)+1;

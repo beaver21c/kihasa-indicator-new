@@ -346,11 +346,14 @@ function latestYearOf(sr, grp){
 
 /* year=null 이면 지표별 최신 연도를 각각 적용함(핵심지표 모드) */
 async function renderBoxCards(host, codes, year, region, basis, groupByArea, showVal, size){
+  // 비동기 렌더 경합 방지 — host별 순번을 올려 두고, await 뒤 최신 호출이 아니면 그리지 않음
+  const seq=host._seq=(host._seq||0)+1;
   host.innerHTML=""; const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
   let series;
   try{ series=await Promise.all(codes.map(getSeries)); }
   catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
-  st.remove();
+  if(seq!==host._seq) return;                      // 더 늦게 호출된 렌더가 있으면 버림
+  host.innerHTML="";                               // 카드 추가 직전 한 번 더 비움(중복 카드 방지)
   const grp=groupCodes(basis,region), rName=regName(region);
   const perLatest=(year==null);
   let lastArea=null, sec=null;
@@ -541,7 +544,8 @@ function customList(){
 }
 function customRender(){
   const host=$("#c-cards");
-  if(!S.cSel.size){ host.innerHTML=""; $("#c-head").innerHTML="";
+  if(!S.cSel.size){ host._seq=(host._seq||0)+1;   // 로딩 중인 이전 렌더 무효화
+    host.innerHTML=""; $("#c-head").innerHTML="";
     const e0=el("div",null,`좌측에서 지표를 선택하면 박스플롯이 표시된다 (최대 ${MAXC}개).`);
     e0.id="status"; host.append(e0); return; }
   const yr=+$("#c-year").value, rg=$("#c-sgg").value, bs=$("#c-basis").value;
@@ -618,7 +622,11 @@ const trendLayout=(sr,big)=>({
   paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",
   hovermode:"x unified", barmode:"group"});
 
+/* 비동기 렌더 경합 방지 — 호출마다 순번을 올리고, await 뒤 최신 호출이 아니면 그리지 않음
+   (옵션을 연달아 바꾸면 두 호출이 모두 빈 host에 카드를 붙여 같은 카드가 두 번 쌓였음) */
+let _trendSeq=0;
 async function trendRender(){
+  const seq=++_trendSeq;                           // 안내 문구로 끝나는 호출도 이전 호출을 무효화함
   const host=$("#t-cards"); host.innerHTML="";
   const ok = S.tMode==="multi" ? S.tRegions.length : !!S.tRegion;
   if(!ok){ const e0=el("div",null,
@@ -629,7 +637,8 @@ async function trendRender(){
   const st=el("div",null,"데이터 로딩 중…"); st.id="status"; host.append(st);
   let series; try{ series=await Promise.all([...S.tSel].map(getSeries)); }
   catch(e){ st.textContent="데이터 로드 오류: "+e.message; return; }
-  st.remove();
+  if(seq!==_trendSeq) return;                      // 더 늦게 호출된 렌더가 있으면 버림
+  host.innerHTML="";                               // 카드 추가 직전 한 번 더 비움(중복 카드 방지)
   const [y0,y1]=[S.tY0,S.tY1];
   for(const sr of series){
     const card=el("div","card");
@@ -720,11 +729,14 @@ async function openModal(code){
   const cb=el("button","close","닫기"); cb.onclick=()=>back.remove();
   bar.append(ov,cb); md.append(bar);
   const pd=el("div"); md.append(pd); document.body.append(back);
+  let dSeq=0;                                      // 겹쳐보기를 연달아 바꾸면 최신 선택만 그림
   const draw=async()=>{
+    const seq=++dSeq;
     const {tr}=trendTraces(sr,S.tY0,S.tY1);
     const layout=trendLayout(sr,true);
     if(ov.value){
       const s2=await getSeries(ov.value);
+      if(seq!==dSeq) return;
       const yrs=s2.years.filter(y=>y>=S.tY0&&y<=S.tY1);
       const base = S.tMode==="multi" ? (S.tRegions[0]??null) : S.tRegion;
       tr.push({type:"scatter",mode:"lines+markers",x:yrs,
@@ -795,15 +807,18 @@ function mapList(){
   });
   if(!rows.length) box.append(el("div",null,"조건에 맞는 지표가 없다.")).style?0:0;
 }
+let _mapSeq=0;                                     // 비동기 렌더 경합 방지(trendRender와 동일)
 async function mapRender(){
   if(!S.mCode){ return; }
+  const seq=++_mapSeq;
   const year=+$("#m-year").value, method=$("#m-method").value,
         k=+$("#m-k").value, rev=$("#m-rev").value==="1",
         pal=$("#m-pal").value, lblMode=$("#m-label").value;
   $("#m-title").textContent="지도 로딩 중…"; $("#m-info").textContent="";
   let geo,sr;
   try{ [geo,sr]=await Promise.all([getGeo(), getSeries(S.mCode)]); }
-  catch(e){ $("#m-title").textContent="데이터 로드 오류: "+e.message; return; }
+  catch(e){ if(seq===_mapSeq) $("#m-title").textContent="데이터 로드 오류: "+e.message; return; }
+  if(seq!==_mapSeq) return;                        // 늦게 도착한 이전 지표가 최신 지도를 덮어쓰지 않게 함
   const rows=sggAll().map(r=>({code:r.code, name:`${r.sido} ${r.sigungu}`,
       sido:r.sido, short:r.sigungu, v:valAt(sr,r.code,year)}));
   // 나의 지역 · 비교집단 · 표시 범위 · 배경
@@ -905,6 +920,7 @@ async function mapRender(){
       .catch(e=>alert("저장 실패: "+e.message))
       .finally(()=>{ dlb.disabled=false; dlb.textContent=t; }); };
   const gd=await gdP;
+  if(seq!==_mapSeq) return;                        // 이전 호출의 클릭 핸들러(옛 데이터) 중복 등록 방지
   gd.on("plotly_click", ev=>{
     const p=ev.points?.[0]; if(!p||!p.location) return;     // 라벨·결측 레이어 제외
     if(viewSet.has(p.location)) showInfo(p.location);
