@@ -978,11 +978,34 @@ function watchWidth(){
   document.querySelectorAll("main.content").forEach(m=>ro.observe(m));
 }
 
+/* ---------- 사이드바 높이 맞추기 ----------
+   사이드바는 탭 줄 아래(top:56px)에 붙지만, 페이지 맨 위에서는 제목 머리말(88px) 아래에서
+   시작하므로 고정 max-height를 쓰면 아래쪽이 화면 밖으로 나감. 현재 위치를 재서 남은 높이만 줌.
+   (지역별 지표 현황·맞춤형은 사이드바가 페이지와 함께 스크롤되므로 대상이 아님) */
+let _fitReq=0;
+function fitPanels(){
+  cancelAnimationFrame(_fitReq);
+  _fitReq=requestAnimationFrame(()=>{
+    document.querySelectorAll("section.page aside.panel").forEach(a=>{
+      if(a.offsetParent===null) return;                       // 숨은 탭은 건너뜀
+      if(getComputedStyle(a).position!=="sticky"){ a.style.maxHeight=""; return; }
+      const top=a.getBoundingClientRect().top;
+      a.style.maxHeight=Math.max(240, Math.round(window.innerHeight-Math.max(top,0)-16))+"px";
+    });
+    // GIS 탭: iframe이 남은 화면 높이를 그대로 쓰게 함(탭 줄이 두 줄로 접히는 폭에서도 맞음)
+    const gw=$("#page-gis .gisWrap");
+    if(gw && gw.offsetParent!==null)
+      gw.style.height=Math.max(400, Math.round(window.innerHeight-gw.getBoundingClientRect().top-12))+"px";
+  });
+}
+
 /* ---------- 탭 전환·초기화 ---------- */
 function showTab(t){ S.tab=t;
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   document.querySelectorAll("section.page").forEach(p=>p.style.display=p.id==="page-"+t?"":"none");
+  document.body.classList.toggle("gisTab", t==="gis");   // GIS는 화면 높이에 맞추므로 하단 각주를 숨김
   window.scrollTo(0,0);
+  fitPanels();                        // 탭마다 사이드바 길이가 달라 다시 맞춤
   fitPlots($("#page-"+t));            // 숨어 있는 동안 폭이 어긋난 차트를 다시 맞춤
 }
 async function boot(){
@@ -1008,7 +1031,10 @@ async function boot(){
   if(typeof initBuilder==="function") initBuilder();
   if(typeof initNLQ==="function") initNLQ();
   watchWidth();
+  fitPanels();
+  addEventListener("scroll",fitPanels,{passive:true});
+  addEventListener("resize",fitPanels);
   // 접이식 옵션을 펼치면 사이드바 폭이 바뀌므로 차트를 다시 맞춤
-  document.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>fitPlots()));
+  document.querySelectorAll("details").forEach(d=>d.addEventListener("toggle",()=>{ fitPanels(); fitPlots(); }));
 }
 if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);

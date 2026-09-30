@@ -23,7 +23,9 @@ nav.tabs button.on{color:var(--navy);border-color:var(--navy);font-weight:700}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}}
 aside.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;
   padding:14px;align-self:start;position:sticky;top:56px;max-height:calc(100vh - 76px);
-  overflow:auto}
+  overflow:auto;overscroll-behavior:contain}
+/* 실제 높이는 app.js fitPanels()가 현재 스크롤 위치에 맞춰 다시 잡음 —
+   페이지 맨 위에서는 패널이 제목 머리말 아래에서 시작하므로 위 값(100vh-76px)이면 바닥이 잘림 */
 @media(max-width:900px){aside.panel{position:static;max-height:none}}
 main.content{min-width:0}
 
@@ -240,7 +242,13 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
 .unoff{display:inline-block;background:#fdeaea;color:var(--red);font-size:11px;
   border-radius:9px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 /* 이용자 자료 GIS 분석 — 별도 앱을 iframe으로 싣는 화면(사이드바 없음) */
-.gisWrap{max-width:1500px;margin:0 auto;padding:12px 16px 16px}
+.gisWrap{max-width:1500px;margin:0 auto;padding:12px 16px 16px;
+  /* 화면 높이에 맞춰 아래 iframe이 남은 공간을 모두 쓰게 함(머리말 88 + 탭 48 = 136px 제외).
+     프레임 높이를 고정하면 화면이 낮을 때 프레임 아래쪽이 화면 밖으로 나가고,
+     그 안 좌측 패널의 끝부분을 보려면 페이지를 따로 내려야 했음 */
+  display:flex;flex-direction:column;height:calc(100vh - 136px);min-height:470px}
+/* GIS 탭은 앱이 화면을 가득 쓰므로 하단 각주를 숨김(출처는 앱 안에 따로 있음) */
+body.gisTab > footer{display:none}
 .gisBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   background:var(--card);border:1px solid var(--line);border-radius:10px;
   padding:9px 14px;margin-bottom:10px}
@@ -249,7 +257,7 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
 .gisBar a{font-size:12.5px;color:var(--navy);text-decoration:none;font-weight:700;
   border:1px solid var(--navy);border-radius:7px;padding:4px 10px;white-space:nowrap}
 .gisBar a:hover{background:#eef3f8}
-#gis-frame{width:100%;height:calc(100vh - 190px);min-height:620px;
+#gis-frame{width:100%;flex:1 1 auto;min-height:330px;
   border:1px solid var(--line);border-radius:10px;background:#fff;display:block}
 
 /* 좌우 선택 버튼(세그먼트) — 드롭다운보다 현재 선택이 한눈에 보임 */
