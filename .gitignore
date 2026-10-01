@@ -20,3 +20,5 @@ desktop.ini
 
 # Streamlit 로컬 실행 부산물(비밀값은 절대 커밋하지 말 것)
 .streamlit/secrets.toml
+# 화면 측정용 헤드리스 크롬이 남기는 프로파일 폴더
+prof_*/

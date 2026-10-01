@@ -245,8 +245,17 @@ footer{padding:18px 24px 30px;text-align:center;color:var(--sub);font-size:12px;
 .gisWrap{max-width:1500px;margin:0 auto;padding:12px 16px 16px;
   /* 화면 높이에 맞춰 아래 iframe이 남은 공간을 모두 쓰게 함(머리말 88 + 탭 48 = 136px 제외).
      프레임 높이를 고정하면 화면이 낮을 때 프레임 아래쪽이 화면 밖으로 나가고,
-     그 안 좌측 패널의 끝부분을 보려면 페이지를 따로 내려야 했음 */
-  display:flex;flex-direction:column;height:calc(100vh - 136px);min-height:470px}
+     그 안 좌측 패널의 끝부분을 보려면 페이지를 따로 내려야 했음.
+     하한(--gisMin)은 안쪽 앱이 제 머리말·진행단계줄·각주를 두고도 지도·패널에 320px을
+     남길 수 있는 높이임. 필요량이 폭에 따라 달라지므로(폭이 좁으면 위 안내줄이 2~3줄로 접히고
+     안쪽 앱 머리말·각주도 커짐) 아래에서 폭 구간별로 다시 정함 — 모두 실측으로 맞춘 값이며,
+     부족하면 iframe 안에서 또 스크롤이 생기고 과하면 바깥 페이지 스크롤이 일찍 생김.
+     app.js fitPanels()가 이 값을 읽어 쓰므로 하한은 여기 한 곳에서만 정함 */
+  --gisMin:552px;
+  display:flex;flex-direction:column;height:calc(100vh - 136px);min-height:var(--gisMin)}
+/* 폭이 좁을수록 안내줄·안쪽 앱 머리말이 두꺼워져 필요한 프레임 높이가 커짐(실측 기준) */
+@media(max-width:880px){.gisWrap{--gisMin:580px}}
+@media(max-width:620px){.gisWrap{--gisMin:650px}}
 /* GIS 탭은 앱이 화면을 가득 쓰므로 하단 각주를 숨김(출처는 앱 안에 따로 있음) */
 body.gisTab > footer{display:none}
 .gisBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
@@ -257,7 +266,8 @@ body.gisTab > footer{display:none}
 .gisBar a{font-size:12.5px;color:var(--navy);text-decoration:none;font-weight:700;
   border:1px solid var(--navy);border-radius:7px;padding:4px 10px;white-space:nowrap}
 .gisBar a:hover{background:#eef3f8}
-#gis-frame{width:100%;flex:1 1 auto;min-height:330px;
+/* 높이 하한은 .gisWrap 한 곳에만 둠 — 프레임에 따로 하한을 두면 둘이 어긋나 계산이 꼬임 */
+#gis-frame{width:100%;flex:1 1 auto;min-height:0;
   border:1px solid var(--line);border-radius:10px;background:#fff;display:block}
 
 /* 좌우 선택 버튼(세그먼트) — 드롭다운보다 현재 선택이 한눈에 보임 */

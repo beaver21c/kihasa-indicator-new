@@ -994,8 +994,13 @@ function fitPanels(){
     });
     // GIS 탭: iframe이 남은 화면 높이를 그대로 쓰게 함(탭 줄이 두 줄로 접히는 폭에서도 맞음)
     const gw=$("#page-gis .gisWrap");
-    if(gw && gw.offsetParent!==null)
-      gw.style.height=Math.max(400, Math.round(window.innerHeight-gw.getBoundingClientRect().top-12))+"px";
+    if(gw && gw.offsetParent!==null){
+      // 하한은 style.css의 --gisMin 한 곳에서 읽음 — 여기에 숫자를 또 두면 서로 어긋남.
+      // 못 읽으면 하한을 적용하지 않고 CSS의 min-height에 맡김
+      const min=parseFloat(getComputedStyle(gw).getPropertyValue("--gisMin"));
+      const want=Math.round(window.innerHeight-gw.getBoundingClientRect().top-12);
+      gw.style.height=(Number.isFinite(min)?Math.max(min,want):want)+"px";
+    }
   });
 }
 
