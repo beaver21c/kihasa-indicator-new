@@ -2,19 +2,21 @@
 
 ## ▶ 대시보드 바로가기
 
-# **https://kihasa-indicator-new.streamlit.app/**
+# **https://beaver21c.github.io/kihasa-indicator-new/**
 
-전체 화면으로 열려면 화면 하단의 **[새 탭에서 전체 화면으로 열기]** 링크를 사용할 것.
-
-> 접속 권한: Streamlit 관리 화면의 **Settings → Sharing** 설정을 따름.
-> 누구나 열람하게 하려면 해당 화면에서 공개 범위를 열어 둘 것
-> (2026-08-04 확인 시점에는 로그인 후에만 접속되는 상태였음).
+로그인 없이 바로 열림(공식 주소). 보조 주소로 Streamlit도 함께 유지함 —
+<https://kihasa-indicator-new.streamlit.app/> (Streamlit 쪽은 관리 화면의
+**Settings → Sharing** 설정에 따라 로그인을 요구할 수 있음).
 
 ---
 
-저장소는 **private**이며 서비스는 **Streamlit**으로 함(2026-08-04 전환).
-무료 플랜의 private 저장소는 GitHub Pages를 지원하지 않으므로 기존 Pages 주소
-(`beaver21c.github.io/kihasa-indicator-new`)는 더 이상 동작하지 않음.
+저장소는 **public**이며 서비스는 **GitHub Pages**로 함(2026-12-08 전환).
+`.github/workflows/deploy-pages.yml`이 `static/` 폴더만 발행하므로
+`source/`의 원본 엑셀과 `tools/`의 변환 스크립트는 웹 주소로 제공되지 않음
+(단, 공개 저장소이므로 github.com에서는 열람·내려받기가 가능함).
+
+Streamlit 셸(`streamlit_app.py`)은 보조 경로로 남겨 둠 — 같은 `static/`을 그대로 쓰므로
+두 주소의 화면 내용은 동일함.
 
 대시보드 본체는 빌드 과정이 없는 순수 정적 웹앱(`static/`)이며, Streamlit은 그 폴더를
 정적 서빙하고 화면에 띄우는 껍데기 역할만 함(데이터 처리를 하지 않음).

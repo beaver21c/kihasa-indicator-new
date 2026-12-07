@@ -1,17 +1,18 @@
 name: deploy-pages
-# [비활성] 2026-08-04 저장소를 private으로 전환하면서 자동 실행을 껐음.
-# 무료 플랜의 private 저장소는 GitHub Pages를 지원하지 않아 실행해도 실패함.
-# 현재 서비스 경로는 Streamlit이며(streamlit_app.py), 이 워크플로는 보존용임.
-#
-# 다시 Pages로 배포하려면:
-#   1. 저장소를 public으로 전환
-#   2. Settings → Pages → Source를 "GitHub Actions"로 지정
-#   3. 아래 on: 블록의 push 트리거 주석을 해제(또는 Actions 탭에서 수동 실행)
-# static/ 폴더만 발행하므로 source/의 원본 엑셀은 웹에 노출되지 않음.
+# 2026-12-08 저장소를 public으로 전환하면서 다시 켰음(공식 서비스 경로).
+# 발행 주소: https://beaver21c.github.io/kihasa-indicator-new/
+# static/ 폴더만 발행하므로 source/의 원본 엑셀·tools/의 스크립트는 웹 주소로 제공되지 않음
+# (공개 저장소이므로 github.com에서 파일 자체를 보는 것은 가능함).
+# Streamlit 셸(streamlit_app.py)은 보조 경로로 함께 유지함.
 
 on:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
+  # 데이터 재생성(rebuild-data)이 끝난 뒤에도 배포함 —
+  # 봇이 GITHUB_TOKEN으로 밀어 넣은 커밋은 push 이벤트를 만들지 않아 이 연결이 없으면 배포가 누락됨
+  workflow_run:
+    workflows: ["rebuild-data"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -27,13 +28,21 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # rebuild-data가 실패했을 때는 배포하지 않음
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # ref 지정 — workflow_run으로 불릴 때는 기본값이 재생성 '이전' 커밋이라 새 데이터가 빠짐
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/configure-pages@v5
+        with:
+          # Settings → Pages를 손으로 켜지 않아도 첫 실행에서 자동으로 켜짐
+          enablement: true
 
       # 웹 자산은 static/ 아래에만 있음(source/·tools/는 발행하지 않음)
       - uses: actions/upload-pages-artifact@v3
