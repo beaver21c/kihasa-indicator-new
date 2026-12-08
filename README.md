@@ -2,21 +2,24 @@
 
 ## ▶ 대시보드 바로가기
 
-# **https://beaver21c.github.io/kihasa-indicator-new/**
+## **https://beaver21c.github.io/kihasa-indicator-new/**
 
-로그인 없이 바로 열림(공식 주소). 보조 주소로 Streamlit도 함께 유지함 —
-<https://kihasa-indicator-new.streamlit.app/> (Streamlit 쪽은 관리 화면의
-**Settings → Sharing** 설정에 따라 로그인을 요구할 수 있음).
+로그인·권한 설정 없이 바로 열림(공식 주소, 2026-12-08 HTTP 200 확인).
+화면 전체가 그대로 표시됨(iframe 없음).
+
+<!-- 보조 주소는 공식 주소보다 한 층위 아래로만 둠. .md는 인라인 style이 제거되어 색을 흐리게 할 수 없으므로 크기·층위로만 종속을 표시함 -->
+> 보조 주소(폐지하지 않고 유지) <https://kihasa-indicator-new.streamlit.app/> — 절전 상태면 깨워야 열림. 자세한 내용은 아래 「배포 ② 보조」.
 
 ---
 
-저장소는 **public**이며 서비스는 **GitHub Pages**로 함(2026-12-08 전환).
+저장소는 **public**이며(2026-12-08 재전환) 서비스는 **GitHub Pages**로 함.
 `.github/workflows/deploy-pages.yml`이 `static/` 폴더만 발행하므로
 `source/`의 원본 엑셀과 `tools/`의 변환 스크립트는 웹 주소로 제공되지 않음
 (단, 공개 저장소이므로 github.com에서는 열람·내려받기가 가능함).
 
 Streamlit 셸(`streamlit_app.py`)은 보조 경로로 남겨 둠 — 같은 `static/`을 그대로 쓰므로
-두 주소의 화면 내용은 동일함.
+내용 구성은 같음. 다만 표시 방식이 다름 — 공식 주소는 iframe 없이 화면 전체가 그대로 뜨고,
+보조 주소는 Streamlit 셸의 iframe을 거침. 두 화면을 나란히 놓고 직접 대조한 적은 없음.
 
 대시보드 본체는 빌드 과정이 없는 순수 정적 웹앱(`static/`)이며, Streamlit은 그 폴더를
 정적 서빙하고 화면에 띄우는 껍데기 역할만 함(데이터 처리를 하지 않음).
@@ -43,38 +46,74 @@ Streamlit 셸(`streamlit_app.py`)은 보조 경로로 남겨 둠 — 같은 `sta
 │       ├── regions.json           # 지역 246건(시도 17 + 시군구 229, 7대유형)
 │       ├── series/{코드}.json     # 코드별 시계열 187개 파일(예: B6.json)
 │       └── geo/sigungu.json       # 시군구 경계 GeoJSON(229개, 지도 탭 전용·정적)
-├── source/                        # 웹 미공개(원본 보관용)
+├── source/                        # 웹 주소 미제공(원본 보관용 — github.com 열람은 가능)
 │   ├── 지역사회보장지표.xlsx        # 원본 엑셀(수정·덮어쓰기 대상)
 │   └── sgg.topojson               # 원 경계(rcssp_map 저장소, 행안부 코드 체계)
 ├── tests/test_gemini.js         # gemini.js 가짜 응답 시험(node tests/test_gemini.js)
-├── tools/                         # 웹 미공개
+├── tools/                         # 웹 주소 미제공(github.com 열람은 가능)
 │   ├── build_data.py              # 원본 엑셀 → static/data/ 변환기
 │   └── build_geo.py               # 원 경계 → sigungu.json 변환기(1회성)
 └── .github/workflows/
     ├── rebuild-data.yml           # source/ 갱신 시 static/data/ 자동 재생성
-    └── deploy-pages.yml           # [비활성] Pages 발행용 보존 파일
+    └── deploy-pages.yml           # ★ 공식 주소(Pages) 발행 — main 푸시 / rebuild-data 완료 후 / 수동 실행
 ```
 
-`source/`와 `tools/`는 `static/` 밖에 있어 웹으로 접근되지 않음(원본 엑셀 비공개).
+`source/`와 `tools/`는 `static/` 밖에 있어 **웹 주소로는 제공되지 않음**. 다만 저장소가 public이므로
+github.com에서는 원본 엑셀·스크립트 파일 자체를 열람·내려받을 수 있음.
 
-## 배포(Streamlit Community Cloud)
+## 배포 ① 공식 — GitHub Pages
+
+`.github/workflows/deploy-pages.yml`이 `static/` 폴더를 발행함. 실행 조건은 `main` 푸시,
+`rebuild-data` 완료 후, 수동 실행 3가지임. 2026-12-08 12:05(KST) 배포가 성공해 공식 주소가
+HTTP 200으로 열림. 이는 **첫 배포가 아니라 재개**임 — 같은 주소는 2026-08-04 이전에도
+HTTP 200으로 운영됐고 private 전환으로 중단됐던 것임. 다만 그때는 저장소 루트를 발행했고
+지금은 `static/`만 발행하므로 발행 범위가 좁아진 점이 다름.
+
+설정 절차(2026-12-08):
+
+1. 저장소를 **public**으로 재전환(2026-12-08 완료).
+2. **Settings → Pages → Source**를 **GitHub Actions**로 지정 — 이 한 번은 사람이 해야 함.
+   워크플로의 `GITHUB_TOKEN`에는 Pages 생성 API 권한이 없어 `enablement: true`가
+   403 `Resource not accessible by integration`으로 실패했고, 해당 옵션은 제거함.
+3. Actions 쓰기 권한(Settings → Actions → General → Workflow permissions →
+   **Read and write**)은 데이터 자동 재생성 커밋에 계속 필요함.
+
+확인 범위:
+
+- 측정한 경로는 사이트 루트 <https://beaver21c.github.io/kihasa-indicator-new/>,
+  `data/catalog.json`, `gis/index.html` 3건이며 모두 200임. `index.html`을 직접 호출해
+  확인한 적은 없음.
+- 화면 동작은 브라우저로 확인함 — 홈 데이터 현황 로딩, 지역별 현황 지도 단계구분도 렌더링,
+  이용자 자료 GIS 분석 탭의 지도·좌측 패널 정상, 콘솔 오류 없음.
+- 로그인·열람 권한 설정 없이 바로 열리며, iframe 없이 화면 전체가 그대로 표시됨.
+
+## 배포 ② 보조 — Streamlit Community Cloud
+
+폐지하지 않고 보조 경로로 유지함. 아래 절차는 보조 주소를 다시 세울 때 쓰는 기록임.
 
 1. share.streamlit.io 에서 **New app** → 이 저장소 선택.
-   private 저장소이므로 GitHub 연동 시 private repo 접근 권한을 허용해야 목록에 나타남.
+   (저장소는 2026-12-08 public으로 재전환됨. private 시절에는 GitHub 연동 시
+   private repo 접근 권한을 허용해야 목록에 나타났음.)
 2. Branch `main`, Main file path `streamlit_app.py` 지정 후 Deploy.
 3. 배포 후 **Settings → Sharing**에서 열람 범위를 지정할 것.
    기본값 그대로 두면 앱 주소를 아는 사람은 누구나 접근할 수 있으므로,
    비공개 운영이 필요하면 열람 허용 계정을 명시적으로 지정할 것.
-4. 앱 주소 접속 시 대시보드가 표시됨. 전체 화면만 쓰려면 화면 하단의
-   **[새 탭에서 전체 화면으로 열기]** 링크를 사용할 것.
+4. 2026-12-08 확인 시 보조 주소는 **절전 상태**였음
+   (`This app has gone to sleep due to inactivity`). 화면의 **[Yes, get this app back up!]**을
+   눌러 깨워야 열리며, 깨운 뒤의 화면 동작은 확인하지 않았음.
+   전체 화면이 필요하면 공식 주소 <https://beaver21c.github.io/kihasa-indicator-new/>를 쓸 것.
 
    - 직접 주소로 여는 경우 Cloud는 `https://<앱>.streamlit.app/~/+/app/static/index.html`,
      로컬 실행은 `http://localhost:8501/app/static/index.html`로 경로가 다름.
      Cloud가 앱을 `/~/+/` 하위에서 구동하기 때문이며, 코드에서는 이 차이에 영향받지 않도록
      절대경로 대신 상대경로만 사용함.
+   - ※ 이 Cloud 직접 경로는 **2026-12-08 확인 시 HTTP 400(빈 페이지)으로 열리지 않음**.
+     Streamlit 셸 하단의 [새 탭에서 전체 화면으로 열기 ↗] 링크가 이 경로를 가리키므로,
+     셸에서도 그 링크를 공식 주소 아래에 작게 내리고 400 측정 사실을 함께 표기해 둠.
 
-`main` 브랜치에 푸시하면 Streamlit이 변경을 감지해 앱을 자동 재시작함.
-반영이 늦으면 Streamlit 관리 화면에서 **Reboot app**.
+`main` 브랜치 푸시 뒤 Streamlit이 변경을 감지해 앱을 자동 재시작하는지는 **측정하지 않았음**.
+보조 주소가 절전 상태면 **[Yes, get this app back up!]**로 깨운 뒤 반영 여부를 확인할 것.
+반영되지 않으면 Streamlit 관리 화면에서 **Reboot app**.
 
 로컬 확인:
 
@@ -83,29 +122,33 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-### GitHub Pages로 되돌리려면
+### 참고 — Pages 전환 이력
 
-`deploy-pages.yml`은 지우지 않고 자동 실행만 꺼 둠. 다시 쓰려면
-① 저장소를 public으로 전환 → ② Settings → Pages → Source를 **GitHub Actions**로 지정 →
-③ `deploy-pages.yml`의 `push` 트리거 주석 해제(또는 Actions 탭에서 수동 실행).
-발행 대상은 `static/` 폴더이므로 원본 엑셀은 공개되지 않음.
-단, Actions 쓰기 권한(Settings → Actions → General → Workflow permissions →
-**Read and write**)은 데이터 자동 재생성 커밋에 계속 필요함.
+2026-08-04 저장소를 private으로 전환하면서 같은 주소의 Pages가 중단됐음(404). 그 뒤로는
+`deploy-pages.yml`의 자동 실행을 꺼 둔 상태로 Streamlit만 운영했음(작업설명서 Ⅳ·Ⅸ장 기록).
+2026-12-08 ① 저장소 public 재전환 → ② Settings → Pages → Source를 **GitHub Actions**로 지정
+→ ③ 워크플로 실행 순으로 공식 주소를 재개했음.
+private 전환 전에는 저장소 루트를 발행했으나 재개 뒤에는 `static/` 폴더만 발행하므로,
+원본 엑셀은 웹 주소로 제공되지 않음(저장소가 public이므로 github.com 열람은 가능).
 
 ## 데이터 수정 반영 방법(두 경로)
 
 **경로 A — 원본 엑셀 덮어쓰기(권장).** 셀 값 수정 등 어떤 수정이든 엑셀에서 작업한 뒤,
 수정본을 `source/지역사회보장지표.xlsx` 위치에 덮어쓰기 하여 푸시함(웹에서는 해당 파일
 열람 → 휴지통 아이콘 삭제 후 업로드, 또는 git push). GitHub Actions가 자동으로
-`static/data/`를 재생성·커밋하고 Streamlit이 앱을 재시작함. 시트 구조(레이아웃·행 순서)가
-동일하면 값 변경·연도 추가·시트 추가 모두 자동 반영됨.
+`static/data/`를 재생성·커밋하고, 이어서 `deploy-pages.yml`이 공식 주소를 재배포함.
+보조 주소(Streamlit)가 이때 자동으로 재시작되는지는 **측정하지 않았음** — 절전 상태면
+깨운 뒤 반영 여부를 확인할 것. 시트 구조(레이아웃·행 순서)가 동일하면 값 변경·연도 추가·
+시트 추가 모두 자동 반영됨.
 
 **경로 B — 개별 데이터 파일 직접 수정.** 특정 지표의 값 소수만 고칠 때는
 `static/data/series/{코드}.json`을 직접 수정해 푸시해도 됨(연도 배열 순서에 맞는 위치의
 값 교체). 카탈로그 메타까지 바뀌는 수정(지표명·단위 등)은 경로 A를 사용할 것.
 
-반영 시차: Actions 실행 약 1~2분 + Streamlit 재시작 수십 초. 화면이 그대로면 브라우저
-강력 새로고침(Ctrl+F5), 그래도 안 되면 Streamlit 관리 화면에서 **Reboot app**.
+반영 경로: Actions가 `static/data/`를 재생성·커밋하면 `deploy-pages.yml`이 이어 돌아 공식 주소에
+반영됨. 보조 주소(Streamlit)의 자동 재시작 동작과 반영 시차는 **측정하지 않았음** — 절전
+상태면 깨운 뒤 확인할 것. 화면이 그대로면 브라우저 강력 새로고침(Ctrl+F5), 그래도 안 되면
+Streamlit 관리 화면에서 **Reboot app**.
 
 로컬에서 변환만 미리 확인하려면:
 

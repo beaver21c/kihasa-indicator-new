@@ -16,7 +16,11 @@
   https://<앱>.streamlit.app/~/+/app/static/... 이고, 로컬 실행 시에는 /app/static/... 임.
   따라서 코드에서는 절대경로를 쓰지 않고 상대경로만 사용함.
 
-전체 화면으로 바로 열려면 화면 하단의 [새 탭에서 전체 화면으로 열기] 링크를 쓸 것.
+전체 화면은 공식 주소(GitHub Pages)를 쓸 것 — https://beaver21c.github.io/kihasa-indicator-new/
+이 Streamlit 주소는 폐지하지 않은 보조 경로임. 화면 하단의
+[새 탭에서 전체 화면으로 열기] 링크가 가리키는 Cloud 직접 경로
+(.../~/+/app/static/index.html)는 2026-12-08 확인 시 HTTP 400(빈 페이지)이었으므로,
+그 링크는 공식 주소 아래에 작게 내려 두었음.
 """
 import json
 from pathlib import Path
@@ -30,6 +34,8 @@ STATIC = APP_DIR / "static"
 # 사이트 루트로 나가 Cloud 라우터의 기본 페이지가 응답함(로컬에서는 우연히 동작).
 ENTRY = "app/static/index.html"
 FALLBACK_HEIGHT = 1400                    # 구버전 폴백 경로에서 쓰는 고정 높이(px)
+# 공식 서비스 주소(GitHub Pages). 이 Streamlit 주소는 보조 경로이므로 하단에 공식 주소를 먼저 안내함
+OFFICIAL_URL = "https://beaver21c.github.io/kihasa-indicator-new/"
 
 st.set_page_config(
     page_title="지역사회보장지표(개편) 종합분석 대시보드",
@@ -49,9 +55,9 @@ st.markdown(
       .block-container{padding:0 !important;max-width:100% !important}
       [data-testid="stAppViewContainer"] > .main{padding:0}
       iframe{border:0;display:block}
-      /* 대시보드 iframe이 뷰포트를 채우되 하단 안내줄(24px) 자리는 남김 */
+      /* 대시보드 iframe이 뷰포트를 채우되 하단 안내줄 2줄(공식 주소·보조 표기, 52px) 자리는 남김 */
       [data-testid="stIFrame"],[data-testid="stCustomComponentV1"]{
-        height:calc(100vh - 24px) !important;min-height:600px}
+        height:calc(100vh - 52px) !important;min-height:600px}
     </style>
     """,
     unsafe_allow_html=True,
@@ -77,8 +83,8 @@ if missing:
     st.write("다음 파일이 저장소에 없음:")
     st.code("\n".join(f"static/{p}" for p in missing))
     st.info(
-        "원본 엑셀만 갱신한 뒤 GitHub Actions(rebuild-data)가 아직 끝나지 않았다면 "
-        "1~2분 후 앱을 새로고침할 것."
+        "원본 엑셀만 갱신한 상태라면 저장소 Actions 탭에서 rebuild-data 실행이 "
+        "끝났는지 확인한 뒤 앱을 새로고침할 것(소요 시간은 측정하지 않았음)."
     )
     st.stop()
 
@@ -107,7 +113,7 @@ else:                                     # streamlit < 1.60 폴백
 
     components.html(_EMBED, height=FALLBACK_HEIGHT, scrolling=False)
 
-# 전체 화면 링크·수록 범위(대시보드 아래 한 줄)
+# 공식 주소 안내·수록 범위(대시보드 아래 두 줄)
 if meta:
     yrs = meta.get("years") or []
     span = f"{yrs[0]}~{yrs[-1]}" if yrs else "-"
@@ -119,9 +125,16 @@ if meta:
 else:
     caption = "지역사회보장지표(개편) 종합분석 대시보드"
 
+# 첫 줄: 공식 주소(보통 크기) — 이용자가 공식 주소로 가도록 안내함
+# 둘째 줄: 수록 범위와, Cloud 직접 경로를 가리키는 전체화면 링크(작게·흐리게).
+#          그 경로는 2026-12-08 확인 시 HTTP 400이었으므로 측정 사실을 함께 표기함
 st.markdown(
-    f'<div style="padding:6px 12px;font-size:12px;color:#64748b">{caption} · '
-    f'<a href="{ENTRY}" target="_blank" rel="noopener">새 탭에서 전체 화면으로 열기 ↗</a>'
-    f"</div>",
+    f'<div style="padding:4px 12px 0;font-size:12px;color:#334155">'
+    f'공식 주소 <a href="{OFFICIAL_URL}" target="_blank" rel="noopener">{OFFICIAL_URL}</a>'
+    f" — 전체 화면은 공식 주소를 쓸 것(지금 주소는 보조 경로)</div>"
+    f'<div style="padding:0 12px 4px;font-size:10px;color:#94a3b8">{caption} · '
+    f'<a href="{ENTRY}" target="_blank" rel="noopener" style="color:#94a3b8">'
+    f"새 탭에서 전체 화면으로 열기 ↗</a>"
+    f"(Cloud 직접 경로 — 2026-12-08 확인 시 HTTP 400)</div>",
     unsafe_allow_html=True,
 )
