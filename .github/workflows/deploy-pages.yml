@@ -39,10 +39,10 @@ jobs:
         with:
           ref: main
 
+      # Pages 사이트는 Settings → Pages → Source: GitHub Actions 로 한 번만 사람이 켜 둔다.
+      # enablement: true 는 쓰지 않았다 — GITHUB_TOKEN 은 Pages 생성 API 권한을 받지 못해
+      # "Resource not accessible by integration" 403 으로 실패한다(2026-12-08 확인).
       - uses: actions/configure-pages@v5
-        with:
-          # Settings → Pages를 손으로 켜지 않아도 첫 실행에서 자동으로 켜짐
-          enablement: true
 
       # 웹 자산은 static/ 아래에만 있음(source/·tools/는 발행하지 않음)
       - uses: actions/upload-pages-artifact@v3
